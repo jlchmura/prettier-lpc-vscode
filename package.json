@@ -82,7 +82,7 @@
     "prettier": "^2.5.1"
   },
   "dependencies": {
-    "@lpc-lang/core": "~1.1.60"
+    "@lpc-lang/core": "~1.1.61"
   },
   "prettier": {
     "plugins": [
