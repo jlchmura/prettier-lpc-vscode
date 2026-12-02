@@ -117,8 +117,9 @@ export function maskSource(
 
   const hidden: Range[] = [...opaque];
   for (const branch of inactive) {
-    if (branch.bodyEnd > branch.bodyStart)
-      hidden.push({ start: branch.bodyStart, end: branch.bodyEnd });
+    // with a comment that starts on the line of an `#if 0`
+    const start = branch.disabled ? branch.directive.end : branch.bodyStart;
+    if (branch.bodyEnd > branch.bodyStart) hidden.push({ start, end: branch.bodyEnd });
   }
   hidden.sort((a, b) => a.start - b.start || b.end - a.end);
   const isHidden = (r: Range) => hidden.some((h) => r.start >= h.start && r.start < h.end);

@@ -12,6 +12,8 @@ const { group, indent, line, hardline } = builders;
 
 /** Formats a directive. A directive that can't be parsed only has its spacing tidied. */
 export function formatDirective(d: Directive, options: Partial<LPCOptions>, variant: Variant): string {
+  // a comment before the name
+  if (!/^#[ \t]*\w/.test(d.text)) return d.text;
   switch (d.name) {
     case "define":
       return formatDefine(d, options, variant);

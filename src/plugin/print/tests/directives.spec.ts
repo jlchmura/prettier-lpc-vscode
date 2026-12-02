@@ -935,6 +935,32 @@ void f() {
     `);
   });
 
+  test("comments in odd places of a directive", () => {
+    expect(
+      format(`# /*c*/ define   A 1
+#define T \`a/*b\`
+#define X 1 // note \\
+not code
+#if 0 /* opened here,
+closed here */
+it's not code
+#endif
+int   x;
+`)
+    ).toMatchInlineSnapshot(`
+      "# /*c*/ define   A 1
+      #define T \`a/*b\`
+      #define X 1 // note \\
+      not code
+      #if 0 /* opened here,
+      closed here */
+      it's not code
+      #endif
+      int x;
+      "
+    `);
+  });
+
   test("code of both drivers", () => {
     expect(
       format(`void f() {

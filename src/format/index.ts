@@ -219,7 +219,10 @@ function render(lexed: LexResult, passes: Pass[], options: Partial<LPCOptions>):
       const d = marker.directive!;
       let formatted = directives.get(marker.id);
       if (formatted === undefined) directives.set(marker.id, (formatted = formatDirective(d, options, variant)));
-      return marker.branch ? [formatted, ...renderBranch(marker.branch)] : [formatted];
+      if (!marker.branch) return [formatted];
+      const { disabled } = marker.branch;
+      const rest = disabled ? text.substring(d.end, disabled.start).trimEnd() : "";
+      return [formatted + rest, ...renderBranch(marker.branch)];
     });
 
   const renderBranch = (branch: Branch): string[] => {
