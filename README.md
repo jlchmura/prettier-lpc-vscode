@@ -8,7 +8,6 @@
 [![Node.js CI](https://github.com/jlchmura/prettier-lpc-vscode/actions/workflows/node.js.yml/badge.svg?branch=main)](https://github.com/jlchmura/prettier-lpc-vscode/actions/workflows/node.js.yml)
 [![code style: Prettier](https://img.shields.io/badge/code_style-Prettier-F7B93E?logo=prettier&logoColor=black)](https://prettier.io/)
 [![license](https://img.shields.io/github/license/jlchmura/prettier-lpc-vscode.svg)](https://github.com/jlchmura/prettier-lpc-vscode/blob/main/LICENSE)
-[![LPC Discord](https://img.shields.io/badge/Discord-LPC-5865F2?logo=discord&logoColor=white)](https://discord.gg/wzUbBgs3AQ)
 [![Buy Me A Coffee](https://img.shields.io/badge/Buy%20Me%20A%20Coffee-support-FFDD00?logo=buymeacoffee&logoColor=black)](https://www.buymeacoffee.com/jlchmura)
 
 </div>
