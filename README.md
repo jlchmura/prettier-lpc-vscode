@@ -85,6 +85,10 @@ The folowing languages features are not supported yet:
 - Split prettier plugin portion into separate package
 - Add more options for customization
 
+## Releasing
+Update the version in `package.json` and `CHANGELOG.md`, then push a tag with that version, e.g. `v0.0.78`. The
+[release workflow](.github/workflows/release.yml) tests and publishes it.
+
 ## Other useful LPC tools
 
 Also check out the [LPC Language Services](https://marketplace.visualstudio.com/items?itemName=jlchmura.lpc) extension.
