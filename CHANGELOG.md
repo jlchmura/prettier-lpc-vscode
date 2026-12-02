@@ -1,9 +1,11 @@
 # prettier-lpc-vscode Changelog
 
-## Unreleased
+## 1.0.0
 
 - Directives are read by the language server's parser, which now keeps them, rather than by a lexer of the formatter's own
 - `foreach (<int|string>* x : arr)`, `foreach (key, int val : m)` and casts of an assignment in a condition are formatted, rather than left as they are
+- The check that formatting didn't change the code also compares characters, apart from the tokens
+- New name on the Marketplace: LPC Formatter (Prettier)
 
 ## 0.0.78
 

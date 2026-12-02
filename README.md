@@ -96,7 +96,7 @@ The extension associates `.c` and `.h` files with LPC. If another extension, suc
 }
 ```
 
-This is still an early release, so keep your mudlib under version control and look over the changes it makes. If it gets something wrong, please [open an issue](https://github.com/jlchmura/prettier-lpc-vscode/issues).
+Keep your mudlib under version control, and look over the changes the first time you format a file. If the formatter gets something wrong, please [open an issue](https://github.com/jlchmura/prettier-lpc-vscode/issues).
 
 ## Configuration
 
@@ -173,7 +173,7 @@ See [CHANGELOG.md](CHANGELOG.md).
 
 ## Releasing
 
-Update the version in `package.json` and `CHANGELOG.md`, then push a tag with that version, e.g. `v0.0.78`. The
+Update the version in `package.json` and `CHANGELOG.md`, then push a tag with that version, e.g. `v1.0.0`. The
 [release workflow](.github/workflows/release.yml) tests and publishes it.
 
 ## Other useful LPC tools
