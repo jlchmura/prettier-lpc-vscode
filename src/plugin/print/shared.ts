@@ -1,94 +1,101 @@
+import * as lpc from "@lpc-lang/core";
 import { AstPath, Doc } from "prettier";
-import { LPCOptions } from "..";
-import { LPCNode } from "../../nodeTypes/lpcNode";
+import { builders } from "prettier/doc";
+import type { LPCOptions } from "..";
+import { LpcNode, ParsedSource, SourceComment } from "../../parser";
+import { Token } from "../../preprocessor/lexer";
 
-export type PrintChildrenFunction = (
-  selector?: string | number | Array<string | number> | AstPath
-) => Doc;
-export type PrintNodeFunction<
-  T extends LPCNode = LPCNode,
-  A extends LPCNode = any
-> = (
+/**
+ * The kinds of nodes, as they are in the version of the parser that runs. It declares them as
+ * constants, which would be compiled in.
+ */
+export const SyntaxKind = (lpc as any).SyntaxKind as {
+  readonly [K in keyof typeof lpc.SyntaxKind]: number;
+};
+
+const { join, literalline, literallineWithoutBreakParent } = builders as typeof builders & {
+  literallineWithoutBreakParent: Doc;
+};
+
+/** What printing needs to know, besides the node at hand */
+export interface PrintContext {
+  source: ParsedSource;
+  options: LPCOptions;
+  /** add semicolons left out at the end of a block or file */
+  addSemicolons: boolean;
+}
+
+export type PrintChild = (path: AstPath<any>) => Doc;
+
+/** Prints the node at `path` */
+export type PrintNode<T = any> = (
   node: T,
-  path: AstPath<A>,
-  options: LPCOptions,
-  printChildren: PrintChildrenFunction
+  path: AstPath<any>,
+  print: PrintChild,
+  ctx: PrintContext
 ) => Doc;
 
-export const isInParen = (path: AstPath<LPCNode>) => {
-  let n: LPCNode | null;
-  let i = 0;
-  while (!!(n = path.getParentNode(i++))) {
-    if (n.type == "parenblock") return true;
-  }
+/** Text that may span lines, printed without indentation being added to them */
+export function printVerbatim(text: string): Doc {
+  const lines = text.split("\n");
+  return lines.length === 1 ? text : join(literalline, lines);
+}
+
+/** Text of a literal. Line breaks in it don't make the code around it break. */
+export function printLiteralText(text: string): Doc {
+  const lines = text.split("\n");
+  return lines.length === 1 ? text : join(literallineWithoutBreakParent, lines);
+}
+
+/** Prints the items of a list that are there (the parser makes up nodes for missing code) */
+export function mapNodes(path: AstPath<any>, print: PrintChild, name: string): Doc[] {
+  const list = path.getValue()[name];
+  return list ? path.map((p) => print(p), name) : [];
+}
+
+/** Prints tokens on one line, spaced as in a declaration */
+export function printTokens(tokens: readonly Token[]): string {
+  let out = "";
+  tokens.forEach((t, i) => {
+    const prev = tokens[i - 1];
+    if (prev && needsSpace(prev, t)) out += " ";
+    out += t.text;
+  });
+  return out;
+}
+
+const isWordLike = (t: Token) => t.kind !== "punct";
+
+function needsSpace(a: Token, b: Token): boolean {
+  if (b.text === "," || b.text === "..." || b.text === ";") return false;
+  if (a.text === ",") return true;
+  if (a.text === "::" || b.text === "::") return false;
+  // <<int|string>*>* would be a shift
+  if ((a.text === "<" && b.text === "<") || (a.text === ">" && b.text === ">")) return true;
+  if (a.text === "|" || b.text === "|" || a.text === "<" || b.text === ">") return false;
+  if (b.text === "<") return isWordLike(a) && a.text !== "promise";
+  if (b.text === "*" || b.text === "&") return isWordLike(a) || a.text === ">";
+  if (a.text === "*" || a.text === "&") return false;
+  if (a.text === ">") return isWordLike(b);
+  if (isWordLike(a) && isWordLike(b)) return true;
   return false;
-};
-export const needsSemi = (path: AstPath<LPCNode>) => {
-  // this isn't common, but if we're in a ternary, and the ternary is
-  // within a codeblock (i.e. not an), we need a semi
-  if (
-    path.match(
-      (n) => n.type === "ternary",
-      (n) => n.type === "codeblock"
-    )
-  ) {
-    return true;
-  }
+}
 
-  // if we're within certain nodes, we know for sure
-  // a semi is not needed
-  let n: LPCNode | null;
-  let i = 0;
-  while (!!(n = path.getParentNode(i++))) {
-    if (path.getName() == "codeblock" || path.getName() == "consequent") break;
-    if (n.type == "parenblock") return false;
-    if (n.type == "ternary") return false;
-    if (n.type == "for") return false;
-    if (n.type == "foreach-range-exp") return false;
-    if (n.type == "call-exp") return false;
-    if (n.type == "mapping-pair") return false;
-    if (n.type == "indexor-exp") return false;
-    if (n.type == "assignment-exp") return false;
-    if (n.type == "array") return false;
-    if (n.type == "inline-closure") return false;
-    if (n.type == "codeblock") break;
-  }
+/** Whether a node is there only for the parser's purposes, e.g. around implied concatenation */
+export function isSyntheticParen(node: LpcNode, ctx: PrintContext): boolean {
+  if (node.kind !== SyntaxKind.ParenthesizedExpression) return false;
+  const { source } = ctx;
+  const inner = (node as any).expression as LpcNode;
+  return source.start(inner) === source.start(node);
+}
 
-  return (
-    // print semis for declarations at the root level
-    path.match(
-      (n) => n.type === "var-decl",
-      (n) => n.type == "root"
-    ) ||
-    // all other scenarios
-    path.match(
-      (n) =>
-        n.type == "lambda" ||
-        n.type == "var-decl" ||
-        n.type == "call-exp" ||
-        n.type == "assignment-exp" ||
-        n.type == "member-exp",
-      (n, nm, idx) =>
-        n.type !== "ternary" &&
-        n.type !== "function" &&
-        n.type !== "call-exp" &&
-        n.type !== "parenblock" &&
-        n.type !== "member-exp" &&
-        n.type !== "var" &&
-        n.type !== "return" &&
-        n.type !== "type-cast" &&
-        n.type !== "assignment-exp" &&
-        n.type !== "foreach" &&
-        n.type !== "binary-exp" &&
-        (n.type !== "for" || nm == "codeblock"), // for will print its own semis, but the for's codeblock is ok to have semi
-      (n) =>
-        n.type !== "parenblock" &&
-        n.type !== "var" &&
-        n.type !== "assignment-exp"
-    )
-  );
-};
+/** The text between two positions of the source, with comments and spacing as they are */
+export const sourceText = (ctx: PrintContext, start: number, end: number) =>
+  ctx.source.text.substring(start, end);
 
-export const getNodeText = (text: string, node: LPCNode) => {
-  return text.substring(node.start, node.end).trim();
-};
+export const hasNewlineBetween = (ctx: PrintContext, start: number, end: number) =>
+  sourceText(ctx, start, end).includes("\n");
+
+export function hasComments(node: LpcNode | undefined, test: (c: SourceComment) => boolean = () => true) {
+  return !!node?.comments?.some(test);
+}

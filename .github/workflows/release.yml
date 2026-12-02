@@ -1,0 +1,81 @@
+# Publishes the extension when a version tag is pushed, e.g. v0.0.78.
+#
+# The Marketplace trusts this workflow, so no token is needed: the publisher has a Trusted
+# Publishing policy for it (https://marketplace.visualstudio.com/manage), which names this
+# file. Open VSX is skipped without the OPEN_VSX_TOKEN secret.
+
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  test:
+    runs-on: ${{ matrix.os }}
+
+    strategy:
+      matrix:
+        node-version: [24.x]
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    steps:
+    - uses: actions/checkout@v4
+    - name: Use Node.js ${{ matrix.node-version }}
+      uses: actions/setup-node@v4
+      with:
+        node-version: ${{ matrix.node-version }}
+        cache: 'npm'
+    - run: npm ci
+    - run: npm run build --if-present
+    - run: npm test
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to create the release
+      id-token: write # to publish to the Marketplace
+
+    steps:
+    - uses: actions/checkout@v4
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24.x
+
+    - name: Check that the tag is the version in package.json
+      run: |
+        version="v$(node -p "require('./package.json').version")"
+        if [ "$version" != "$GITHUB_REF_NAME" ]; then
+          echo "::error::Tag $GITHUB_REF_NAME does not match package.json's version, $version"
+          exit 1
+        fi
+
+    - run: npm ci
+    - name: Package
+      run: npm run vsce:package -- --out prettier-lpc-vscode.vsix
+
+    - uses: actions/upload-artifact@v4
+      with:
+        path: prettier-lpc-vscode.vsix
+
+    - name: Publish to Visual Studio Marketplace
+      run: npx --no-install vsce publish --oidc --skip-duplicate --packagePath prettier-lpc-vscode.vsix
+
+    - name: Publish to Open VSX
+      env:
+        OPEN_VSX_TOKEN: ${{ secrets.OPEN_VSX_TOKEN }}
+      if: env.OPEN_VSX_TOKEN != ''
+      uses: HaaLeo/publish-vscode-extension@v1
+      with:
+        pat: ${{ secrets.OPEN_VSX_TOKEN }}
+        extensionFile: prettier-lpc-vscode.vsix
+        skipDuplicate: true
+
+    - name: Create GitHub release
+      uses: ncipollo/release-action@v1.14.0
+      with:
+        artifacts: prettier-lpc-vscode.vsix
+        generateReleaseNotes: true
+        allowUpdates: true

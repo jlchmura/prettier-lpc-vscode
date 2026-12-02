@@ -1,7 +1,7 @@
 import type { Plugin, SupportOption } from "prettier";
 import { ParserOptions, RequiredOptions } from "prettier";
 import { locEnd, locStart, parse } from "./parser";
-import { lpcPrinters } from "./printer";
+import { printers as lpcPrinters } from "./printer";
 
 export const AST_PARSER_NAME = "lpc";
 export const AST_FORMAT_NAME = "lpc";
@@ -52,7 +52,7 @@ export const languages: Plugin["languages"] = [
   {
     name: "lpc",
     parsers: [AST_PARSER_NAME],
-    extensions: ["c"],
+    extensions: [".c", ".h", ".lpc"],
   },
 ];
 

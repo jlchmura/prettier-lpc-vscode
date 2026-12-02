@@ -14,3 +14,5 @@ build/**/*
 !build/extension.js
 test-files/**/*
 .github/**/*
+# everything the extension needs is in build/extension.js
+node_modules/**

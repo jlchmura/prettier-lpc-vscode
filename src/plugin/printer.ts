@@ -1,315 +1,180 @@
-import { AstPath, Doc, Printer } from "prettier";
-import { builders } from "prettier/doc";
-import { LPCOptions } from ".";
+import * as lpc from "@lpc-lang/core";
+import type { AstPath, Doc, Plugin, Printer } from "prettier";
+import type { LPCOptions } from ".";
+import { LpcNode, ParsedSource, SourceComment } from "../parser";
 import {
-  ArrayExpressionNode,
-  IndexorExpressionNode,
-} from "../nodeTypes/arrayExpression";
-import { AssignmentExpressionNode } from "../nodeTypes/assignmentExpression";
-import { BinaryExpressionNode } from "../nodeTypes/binaryExpression";
-import { BlankLinkNode } from "../nodeTypes/blankLine";
-import {
-  CallExpressionNode,
-  SpreadOperatorNode,
-} from "../nodeTypes/callExpression";
-import { ClosureNode, InlineClosureArgumentNode } from "../nodeTypes/closure";
-import { CodeBlockNode } from "../nodeTypes/codeBlock";
-import { CommentBlockNode, InlineCommentNode } from "../nodeTypes/comment";
-import { ControlFlowStatementNode } from "../nodeTypes/controlFlowStatement";
-import { DirectiveNode } from "../nodeTypes/directive";
-import {
-  ForEachRangeExpressionNode,
-  ForEachStatementNode,
-  ForStatementNode,
-  MultiExpressionNode,
-} from "../nodeTypes/forStatement";
-import { FunctionDeclarationNode, ParameterDefaultValueNode } from "../nodeTypes/functionDeclaration";
-import { IdentifierNode } from "../nodeTypes/identifier";
-import { IfNode } from "../nodeTypes/if";
-import { InheritNode } from "../nodeTypes/inherit";
-import {
-  LambdaEmptyArgNode,
-  LambdaIndexorNode,
-  LambdaNode,
-} from "../nodeTypes/lambda";
-import { LiteralNode, StringLiteralBlockNode } from "../nodeTypes/literal";
-import { LogicalExpressionNode } from "../nodeTypes/logicalExpression";
-import { LPCNode } from "../nodeTypes/lpcNode";
-import {
-  MappingExpressionNode,
-  MappingPair,
-} from "../nodeTypes/mappingExpression";
-import {
-  MemberExpressionNode,
-  ParentExpressionNode,
-} from "../nodeTypes/memberExpression";
-import { ParenBlockNode } from "../nodeTypes/parenBlock";
-import { ReturnNode } from "../nodeTypes/returnNode";
-import { StructDefinitionNode, StructLiteralNode } from "../nodeTypes/struct";
-import { SwitchNode } from "../nodeTypes/switch";
-import { TernaryExpressionNode } from "../nodeTypes/ternaryExpression";
-import { TypeCastExpressionNode } from "../nodeTypes/typeCast";
-import { UnaryPrefixExpressionNode } from "../nodeTypes/unaryPrefixExpression";
-import {
-  VariableDeclarationNode,
-  VariableDeclaratorNode,
-} from "../nodeTypes/variableDeclaration";
-import { WhileStatementNode } from "../nodeTypes/whileStatement";
+  handleComment,
+  hasEndOfLineComments,
+  printComment,
+  printDanglingComments,
+  printEndOfLineComments,
+} from "./print/comment";
+import * as expr from "./print/expression";
+import { PrintContext, PrintNode, printTokens, printVerbatim, SyntaxKind } from "./print/shared";
+import * as stmt from "./print/statement";
 
-import {
-  printArray,
-  printIndexorExpression,
-  printMapping,
-  printMappingPair,
-} from "./print/array";
-import { printCodeblock } from "./print/block";
-import {
-  printClosure,
-  printInlineClosure,
-  printInlineClosureArg,
-} from "./print/closure";
-import { printCommentBlock, printInlineComment } from "./print/comment";
-import { printIf, printSwitch, printTernary } from "./print/conditional";
-import {
-  printAssignmentExpression,
-  printBinaryExpression,
-  printCallExpression,
-  printLogicalExpression,
-  printMemberExpression,
-  printSpreadOperator,
-  printUnaryPrefixExpression,
-} from "./print/expression";
-import {
-  printFunction,
-  printParamDefaultValue,
-  printParentExpression,
-  printReturn,
-} from "./print/function";
-import {
-  printControlFlowStatement,
-  printForEachRangeStatement,
-  printForEachStatement,
-  printForStatement,
-  printMultiExpression,
-  printWhileStatement,
-} from "./print/iteration";
-import {
-  printLambda,
-  printLambdaEmptyArg,
-  printLambdaIndexor,
-} from "./print/lambda";
-import { printLiteral, printStringLiteralBlock } from "./print/literal";
-import {
-  printBlankline,
-  printDirective,
-  printIdentifier,
-  printInherit,
-  printParenBlock,
-} from "./print/misc";
-import { PrintChildrenFunction, PrintNodeFunction } from "./print/shared";
-import { printStructDefinition, printStructLiteral } from "./print/struct";
-import { printTypeCast, printVar, printVarDecl } from "./print/var";
+/** The name of the AST that `createPrinter`'s printer prints */
+export const AST_FORMAT = "lpc-ast";
 
-const {
-  group,
-  indent,
-  markAsRoot,
-  align,
-  dedent,
-  join,
-  line,
-  hardline,
-  breakParent,
-  softline,
-  fill,
-  indentIfBreak,
-  ifBreak,
-  lineSuffix,
-} = builders;
+const PRINTERS: { [kind: number]: PrintNode } = {
+  [SyntaxKind.SourceFile]: stmt.printRoot,
+  [SyntaxKind.Block]: stmt.printBlock,
+  [SyntaxKind.InheritDeclaration]: stmt.printInherit,
+  [SyntaxKind.FunctionDeclaration]: stmt.printFunction,
+  [SyntaxKind.Parameter]: stmt.printParameter,
+  [SyntaxKind.VariableStatement]: stmt.printVariables,
+  [SyntaxKind.VariableDeclarationList]: stmt.printVariableList,
+  [SyntaxKind.VariableDeclaration]: stmt.printVariable,
+  [SyntaxKind.StructDeclaration]: stmt.printStruct,
+  [SyntaxKind.PropertySignature]: stmt.printStructMember,
+  [SyntaxKind.EmptyStatement]: stmt.printEmpty,
+  [SyntaxKind.IfStatement]: stmt.printIf,
+  [SyntaxKind.WhileStatement]: stmt.printWhile,
+  [SyntaxKind.DoWhileStatement]: stmt.printDo,
+  [SyntaxKind.ForStatement]: stmt.printFor,
+  [SyntaxKind.ForEachStatement]: stmt.printForEach,
+  [SyntaxKind.SwitchStatement]: stmt.printSwitch,
+  [SyntaxKind.CaseBlock]: stmt.printCaseBlock,
+  [SyntaxKind.CaseClause]: stmt.printClause,
+  [SyntaxKind.DefaultClause]: stmt.printClause,
+  [SyntaxKind.ReturnStatement]: stmt.printReturn,
+  [SyntaxKind.BreakStatement]: stmt.printKeywordStatement,
+  [SyntaxKind.ContinueStatement]: stmt.printKeywordStatement,
+  [SyntaxKind.ExpressionStatement]: stmt.printExpressionStatement,
+  [SyntaxKind.CatchStatement]: (node, path, print, ctx) => [
+    expr.printCatch(node, path, print, ctx),
+    stmt.printSemicolon(node, ctx),
+  ],
 
-export const lpcPrinters: { [name: string]: Printer } = {
-  lpc: {
-    print(
-      path: AstPath<LPCNode>,
-      options: LPCOptions,
-      printChildren: (path: AstPath<LPCNode>) => Doc
-    ) {
-      const node = path.getNode();
-      if (!node) {
-        throw Error("Ivalid root node");
-      }
-
-      const result = printNode(
-        node,
-        path,
-        options,
-        printChildren as PrintChildrenFunction
-      );
-      return result;
-    },
-  },
+  [SyntaxKind.Identifier]: expr.printLiteral,
+  [SyntaxKind.StringLiteral]: expr.printLiteral,
+  [SyntaxKind.IntLiteral]: expr.printLiteral,
+  [SyntaxKind.FloatLiteral]: expr.printLiteral,
+  [SyntaxKind.NumericLiteral]: expr.printLiteral,
+  [SyntaxKind.OmittedExpression]: () => "",
+  [SyntaxKind.BinaryExpression]: expr.printBinary,
+  [SyntaxKind.ConditionalExpression]: expr.printTernary,
+  [SyntaxKind.PrefixUnaryExpression]: expr.printPrefix,
+  [SyntaxKind.PostfixUnaryExpression]: expr.printPostfix,
+  [SyntaxKind.ParenthesizedExpression]: expr.printParenthesized,
+  [SyntaxKind.TypeAssertionExpression]: expr.printCast,
+  [SyntaxKind.CastExpression]: expr.printCast,
+  [SyntaxKind.PropertyAccessExpression]: expr.printProperty,
+  [SyntaxKind.SuperAccessExpression]: expr.printSuperAccess,
+  [SyntaxKind.ElementAccessExpression]: expr.printElementAccess,
+  [SyntaxKind.RangeExpression]: expr.printRange,
+  [SyntaxKind.CallExpression]: expr.printCall,
+  [SyntaxKind.CloneObjectExpression]: expr.printCall,
+  [SyntaxKind.EvaluateExpression]: expr.printEvaluate,
+  [SyntaxKind.NewExpression]: expr.printNew,
+  [SyntaxKind.NewStructExpression]: expr.printNewStruct,
+  [SyntaxKind.PropertyAssignment]: expr.printNamedArgument,
+  [SyntaxKind.SpreadElement]: expr.printSpread,
+  [SyntaxKind.ByRefElement]: expr.printByRef,
+  [SyntaxKind.CatchExpression]: expr.printCatch,
+  [SyntaxKind.ACatchExpression]: expr.printCatch,
+  [SyntaxKind.TimeExpression]: expr.printCatch,
+  [SyntaxKind.CatchModifier]: expr.printCatchModifier,
+  [SyntaxKind.AwaitExpression]: expr.printAwait,
+  [SyntaxKind.CoroutineCallExpression]: expr.printCoroutineCall,
+  [SyntaxKind.InlineClosureExpression]: expr.printInlineClosure,
+  [SyntaxKind.FunctionExpression]: expr.printFunctionExpression,
+  [SyntaxKind.ArrayLiteralExpression]: expr.printArray,
+  [SyntaxKind.MappingLiteralExpression]: expr.printMapping,
+  [SyntaxKind.MappingEntryExpression]: expr.printMappingEntry,
 };
 
-const printNode: PrintNodeFunction = (node, ...commonPrintArgs) => {
-  switch (node.type) {
-    case "root":
-      return printRoot(node, ...commonPrintArgs);
-    case "comment-singleline":
-      return printInlineComment(node as InlineCommentNode, ...commonPrintArgs);
-    case "comment-block":
-      return printCommentBlock(node as CommentBlockNode, ...commonPrintArgs);
-    case "inherit":
-      return printInherit(node as InheritNode, ...commonPrintArgs);
-    case "literal":
-      return printLiteral(node as LiteralNode, ...commonPrintArgs);
-    case "string-literal-block":
-      return printStringLiteralBlock(
-        node as StringLiteralBlockNode,
-        ...commonPrintArgs
-      );
-    case "identifier":
-      return printIdentifier(node as IdentifierNode, ...commonPrintArgs);
-    case "directive":
-      return printDirective(node as DirectiveNode, ...commonPrintArgs);
-    case "return":
-      return printReturn(node as ReturnNode, ...commonPrintArgs);
-    case "blankline":
-      return printBlankline(node as BlankLinkNode, ...commonPrintArgs);
-    case "function":
-      return printFunction(node as FunctionDeclarationNode, ...commonPrintArgs);
-    case "codeblock":
-      return printCodeblock(node as CodeBlockNode, ...commonPrintArgs);
-    case "var-decl":
-      return printVarDecl(node as VariableDeclarationNode, ...commonPrintArgs);
-    case "var":
-      return printVar(node as VariableDeclaratorNode, ...commonPrintArgs);
-    case "type-cast":
-      return printTypeCast(node as TypeCastExpressionNode, ...commonPrintArgs);
-    case "assignment":
-    case "assignment-exp":
-      return printAssignmentExpression(
-        node as AssignmentExpressionNode,
-        ...commonPrintArgs
-      );
-    case "call-exp":
-      return printCallExpression(
-        node as CallExpressionNode,
-        ...commonPrintArgs
-      );
-    case "spread":
-      return printSpreadOperator(
-        node as SpreadOperatorNode,
-        ...commonPrintArgs
-      );
-    case "member-exp":
-      return printMemberExpression(
-        node as MemberExpressionNode,
-        ...commonPrintArgs
-      );
-    case "mapping":
-      return printMapping(node as MappingExpressionNode, ...commonPrintArgs);
-    case "mapping-pair":
-      return printMappingPair(node as MappingPair, ...commonPrintArgs);
-    case "array":
-      return printArray(node as ArrayExpressionNode, ...commonPrintArgs);
-    case "if":
-      return printIf(node as IfNode, ...commonPrintArgs);
-    case "ternary":
-      return printTernary(node as TernaryExpressionNode, ...commonPrintArgs);
-    case "parenblock":
-      return printParenBlock(node as ParenBlockNode, ...commonPrintArgs);
-    case "unary-prefix-exp":
-      return printUnaryPrefixExpression(
-        node as UnaryPrefixExpressionNode,
-        ...commonPrintArgs
-      );
-    case "logical-exp":
-      return printLogicalExpression(
-        node as LogicalExpressionNode,
-        ...commonPrintArgs
-      );
-    case "binary-exp":
-      return printBinaryExpression(
-        node as BinaryExpressionNode,
-        ...commonPrintArgs
-      );
-    case "parent-exp":
-      return printParentExpression(
-        node as ParentExpressionNode,
-        ...commonPrintArgs
-      );
-    case "foreach":
-      return printForEachStatement(
-        node as ForEachStatementNode,
-        ...commonPrintArgs
-      );
-    case "foreach-range-exp":
-      return printForEachRangeStatement(
-        node as ForEachRangeExpressionNode,
-        ...commonPrintArgs
-      );
-    case "for":
-      return printForStatement(node as ForStatementNode, ...commonPrintArgs);
-    case "multi-expression-node":
-      return printMultiExpression(
-        node as MultiExpressionNode,
-        ...commonPrintArgs
-      );
-    case "while":
-      return printWhileStatement(
-        node as WhileStatementNode,
-        ...commonPrintArgs
-      );
-    case "control-flow":
-      return printControlFlowStatement(
-        node as ControlFlowStatementNode,
-        ...commonPrintArgs
-      );
-    case "indexor-exp":
-      return printIndexorExpression(
-        node as IndexorExpressionNode,
-        ...commonPrintArgs
-      );
-    case "switch":
-      return printSwitch(node as SwitchNode, ...commonPrintArgs);
-    case "closure":
-      return printClosure(node as ClosureNode, ...commonPrintArgs);
-    case "inline-closure":
-      return printInlineClosure(node as ClosureNode, ...commonPrintArgs);
-    case "inline-closure-arg":
-      return printInlineClosureArg(
-        node as InlineClosureArgumentNode,
-        ...commonPrintArgs
-      );
-    case "lambda":
-      return printLambda(node as LambdaNode, ...commonPrintArgs);
-    case "lambda-indexor":
-      return printLambdaIndexor(node as LambdaIndexorNode, ...commonPrintArgs);
-    case "lambda-empty-arg":
-      return printLambdaEmptyArg(
-        node as LambdaEmptyArgNode,
-        ...commonPrintArgs
-      );
-    case "struct":
-      return printStructDefinition(
-        node as StructDefinitionNode,
-        ...commonPrintArgs
-      );
-    case "struct-literal":
-      return printStructLiteral(node as StructLiteralNode, ...commonPrintArgs);
-    case "parameterDefaultValue":
-      return printParamDefaultValue(node as ParameterDefaultValueNode, ...commonPrintArgs);
+/** Nodes that are never printed by themselves, or whose comments would be in the way */
+const NO_COMMENTS = new Set<number>([
+  SyntaxKind.SourceFile,
+  SyntaxKind.EndOfFileToken,
+  SyntaxKind.VariableDeclarationList,
+  SyntaxKind.CaseBlock,
+]);
+
+/** The nodes in a node that comments can be attached to, in order and without overlap */
+function commentChildren(node: LpcNode, source: ParsedSource): LpcNode[] {
+  const children: LpcNode[] = [];
+  if (node.kind === SyntaxKind.StructDeclaration) {
+    return ((node as any).lpcMembers ??= stmt.structMembers(node, { source }));
   }
+  if (!PRINTERS[node.kind]) return [];
+  // these are printed from their tokens
+  if (node.kind === SyntaxKind.PropertySignature || node.kind === SyntaxKind.EmptyStatement) return [];
+  lpc.forEachChild(node, (child: lpc.Node) => {
+    if (!PRINTERS[child.kind] || source.isMissing(child)) return;
+    const n = child as LpcNode;
+    if (node.kind === SyntaxKind.Parameter && n !== (node as any).initializer) return;
+    if (node.kind === SyntaxKind.NewStructExpression && n === (node as any).type) return;
+    children.push(n);
+  });
+  children.sort((a, b) => source.start(a) - source.start(b) || b.end - a.end);
+  let end = -1;
+  return children.filter((c) => {
+    if (source.start(c) < end) return false;
+    end = c.end;
+    return true;
+  });
+}
 
-  return ["###Printer Unknown Node Type: " + node.type];
-};
+export interface PrinterOptions {
+  addSemicolons: boolean;
+  /** prints the root of a fragment of a file */
+  printRoot?: PrintNode;
+}
 
-const printRoot: PrintNodeFunction<LPCNode> = (
-  node,
-  path,
-  options,
-  printChildren
-) => {
-  const arr:Doc[] = [join(hardline, path.map(printChildren, "children")),hardline];
-  return markAsRoot(arr);
+/** A printer for one parsed source. Nodes are those of the language server's parser. */
+export function createPrinter(source: ParsedSource, options: LPCOptions, opts: PrinterOptions): Printer {
+  const ctx: PrintContext = { source, options, addSemicolons: opts.addSemicolons };
+
+  return {
+    print(path: AstPath<any>, _options: any, print: any): Doc {
+      const node: LpcNode = path.getValue();
+      if (!node) return "";
+      if (opts.printRoot && node.kind === SyntaxKind.SourceFile) return opts.printRoot(node, path, print, ctx);
+      if (source.isMissing(node) && node.kind !== SyntaxKind.SourceFile) return "";
+      if (node.kind === SyntaxKind.StructDeclaration) commentChildren(node, source);
+      const printer = PRINTERS[node.kind];
+      // anything else is printed as its tokens, e.g. types
+      const doc = printer ? printer(node, path, print, ctx) : printTokens(source.tokensOf(node));
+      const rest = printDanglingComments(path, ctx);
+      const printed = rest ? [doc, " ", rest] : doc;
+      return hasEndOfLineComments(node, source)
+        ? printEndOfLineComments(node, printed, isStatement(node))
+        : printed;
+    },
+    willPrintOwnComments: (path: AstPath<any>) => hasEndOfLineComments(path.getValue(), source),
+    printComment: (path) => printComment(path.getValue()),
+    canAttachComment: (node: any) =>
+      typeof node?.kind === "number" && !!PRINTERS[node.kind] && !NO_COMMENTS.has(node.kind) &&
+      !(node.kind === SyntaxKind.EmptyStatement && isDropped(node, source)),
+    getCommentChildNodes: (node: any) =>
+      typeof node?.kind === "number" ? commentChildren(node, source) : [],
+    // whether code can follow the comment on its line
+    isBlockComment: (c: any) =>
+      (c as SourceComment).kind === "block" && !/^[ \t]*(\n|$)/.test(source.text.substring(c.end, c.end + 200)),
+    handleComments: {
+      ownLine: (c: any) => handleComment(c, ctx),
+      endOfLine: (c: any) => handleComment(c, ctx),
+      remaining: (c: any) => handleComment(c, ctx),
+    },
+  } as Printer;
+}
+
+const isStatement = (node: LpcNode) =>
+  (node.kind >= SyntaxKind.FirstStatement && node.kind <= SyntaxKind.LastStatement) ||
+  node.kind === SyntaxKind.Block ||
+  node.kind === SyntaxKind.FunctionDeclaration ||
+  node.kind === SyntaxKind.StructDeclaration;
+
+function isDropped(node: LpcNode, source: ParsedSource) {
+  const prev = source.tokens[source.firstTokenIndex(node) - 1];
+  return !prev || /^[;{}]$/.test(prev.text);
+}
+
+/** The public printer. All the work is done by the time the "AST" - formatted text - is there. */
+export const printers: Plugin["printers"] = {
+  lpc: {
+    print: (path) => printVerbatim((path.getValue() as { text: string }).text),
+  },
 };
