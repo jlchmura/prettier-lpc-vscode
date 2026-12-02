@@ -94,6 +94,7 @@
           "Lars Pensjö C"
         ],
         "extensions": [
+          ".lpc",
           ".c",
           ".h"
         ]

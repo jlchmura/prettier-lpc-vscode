@@ -88,11 +88,11 @@ To format LPC files whenever they are saved, add this to your `settings.json`:
 }
 ```
 
-The extension associates `.c` and `.h` files with LPC. If another extension, such as a C/C++ extension, claims them in your workspace, or if you use `.lpc` files without [LPC Language Services](https://marketplace.visualstudio.com/items?itemName=jlchmura.lpc), add this to `.vscode/settings.json`:
+The extension associates `.lpc`, `.c` and `.h` files with LPC. If another extension, such as a C/C++ extension, claims `.c` and `.h` files in your workspace, add this to `.vscode/settings.json`:
 
 ```json
 {
-  "files.associations": { "*.c": "lpc", "*.h": "lpc", "*.lpc": "lpc" }
+  "files.associations": { "*.c": "lpc", "*.h": "lpc" }
 }
 ```
 
