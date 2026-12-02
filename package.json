@@ -1,13 +1,14 @@
 {
   "license": "MIT",
   "name": "prettier-lpc-vscode",
+  "displayName": "LPC Formatter (Prettier)",
   "version": "0.0.78",
   "engines": {
     "vscode": "^1.63.0"
   },
   "categories": [
     "Formatters",
-    "Other"
+    "Programming Languages"
   ],
   "author": {
     "name": "jlchmura"
@@ -33,21 +34,28 @@
     "url": "https://github.com/jlchmura/prettier-lpc-vscode/issues"
   },
   "keywords": [
-    "lpc",
-    "mud",
-    "ldmud",
-    "lpmud",
-    "prettier",
-    "formatter",
+    "LPC",
+    "FluffOS",
+    "LDMud",
+    "MudOS",
+    "LPMud",
+    "MUD",
+    "mudlib",
     "Lars Pensjö C",
-    "FluffOS"
+    "Lars Pensjö",
+    "Prettier",
+    "formatter",
+    "code formatter",
+    "beautifier",
+    "format on save"
   ],
+  "homepage": "https://github.com/jlchmura/prettier-lpc-vscode#readme",
   "activationEvents": [
     "onStartupFinished",
     "onCommand:prettier-lpc-vscode.format-document"
   ],
   "main": "build/extension.js",
-  "description": "",
+  "description": "Format LPC code for LDMud and FluffOS with Prettier: format on save, #define and #if aware",
   "devDependencies": {
     "@swc-node/jest": "1.5.3",
     "@swc/core": "1.3.23",
