@@ -18,7 +18,8 @@ jobs:
     strategy:
       matrix:
         node-version: [24.x]
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # CI tests on macOS too, but its runners can take too long to get for a release
+        os: [ubuntu-latest, windows-latest]
 
     steps:
     - uses: actions/checkout@v4
