@@ -5,6 +5,8 @@
 [![VS Marketplace version](https://badgen.net/vs-marketplace/v/jlchmura.prettier-lpc-vscode)](https://marketplace.visualstudio.com/items?itemName=jlchmura.prettier-lpc-vscode)
 [![VS Marketplace installs](https://badgen.net/vs-marketplace/i/jlchmura.prettier-lpc-vscode)](https://marketplace.visualstudio.com/items?itemName=jlchmura.prettier-lpc-vscode)
 [![VS Marketplace rating](https://badgen.net/vs-marketplace/rating/jlchmura.prettier-lpc-vscode)](https://marketplace.visualstudio.com/items?itemName=jlchmura.prettier-lpc-vscode&ssr=false#review-details)
+[![Open VSX version](https://badgen.net/open-vsx/version/jlchmura/prettier-lpc-vscode?label=Open%20VSX)](https://open-vsx.org/extension/jlchmura/prettier-lpc-vscode)
+[![Open VSX downloads](https://badgen.net/open-vsx/d/jlchmura/prettier-lpc-vscode?label=Open%20VSX%20downloads)](https://open-vsx.org/extension/jlchmura/prettier-lpc-vscode)
 [![Node.js CI](https://github.com/jlchmura/prettier-lpc-vscode/actions/workflows/node.js.yml/badge.svg?branch=main)](https://github.com/jlchmura/prettier-lpc-vscode/actions/workflows/node.js.yml)
 [![code style: Prettier](https://img.shields.io/badge/code_style-Prettier-F7B93E?logo=prettier&logoColor=black)](https://prettier.io/)
 [![license](https://img.shields.io/github/license/jlchmura/prettier-lpc-vscode.svg)](https://github.com/jlchmura/prettier-lpc-vscode/blob/main/LICENSE)
@@ -14,7 +16,8 @@
 
 **LPC Formatter** is a VS Code extension that formats LPC code with [Prettier](https://prettier.io/), for the [LDMud](https://www.ldmud.eu/) and [FluffOS](https://www.fluffos.info/) drivers. It uses the parser of the [LPC language server](https://github.com/jlchmura/lpc-language-server), and it understands the preprocessor: `#define`, `#if` and uses of macros.
 
--   **Install:** [jlchmura.prettier-lpc-vscode](https://marketplace.visualstudio.com/items?itemName=jlchmura.prettier-lpc-vscode) on the VS Code Marketplace
+-   **VS Code Marketplace:** [jlchmura.prettier-lpc-vscode](https://marketplace.visualstudio.com/items?itemName=jlchmura.prettier-lpc-vscode)
+-   **Open VSX** (VSCodium, Cursor, Windsurf and other editors): [jlchmura/prettier-lpc-vscode](https://open-vsx.org/extension/jlchmura/prettier-lpc-vscode)
 -   **Pairs with:** [LPC Language Services](https://marketplace.visualstudio.com/items?itemName=jlchmura.lpc), for IntelliSense, type checking and navigation
 
 LPC (Lars Pensjö C) is the object-oriented, C-like language of [LPMud drivers](https://en.wikipedia.org/wiki/LPMud), created by Lars Pensjö for building MUDs.
@@ -73,7 +76,7 @@ void create() {
 
 ## Getting started
 
-1. Install the extension from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jlchmura.prettier-lpc-vscode).
+1. Install the extension from the [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=jlchmura.prettier-lpc-vscode) or [Open VSX](https://open-vsx.org/extension/jlchmura/prettier-lpc-vscode).
 2. Open an LPC file and run **Format Document** (Shift+Alt+F, or Shift+Option+F on macOS).
 
 To format LPC files whenever they are saved, add this to your `settings.json`:
