@@ -3,14 +3,14 @@
 exports[`prettier-lpc plugin FluffOS String Literal Blocks Text formatting shorcuts with suffix comment: textFormattingLiteralBlockWithSuffix 1`] = `
 "void test() {
   set(@txt
-  Here is 
+Here is 
 another block with
 no suffix comment
 txt
   );
 
   set("test", @txt
-  Here is 
+Here is 
 another block with
 a suffix comment
 txt // '
@@ -22,7 +22,7 @@ txt // '
 exports[`prettier-lpc plugin FluffOS String Literal Blocks Text formatting shortcuts with duplicate marker: textFormatStringBlockWithDuplicateMarker 1`] = `
 "test() {
   set("long", @text
-  
+
   The soft black and white pelt has been expertly cured to preserve the 
 texture and hairs of the panda's fur. Though the skin is quite beautiful,
 the animal itself must have been even more majestic.
@@ -36,8 +36,8 @@ text
 exports[`prettier-lpc plugin FluffOS String Literal Blocks fluffos text formatting shortcuts (@): textFormattingDouble 1`] = `
 "void test() {
   set_desc(@@TXT
-  This is
-  a tes
+This is
+  a test
 TXT
   );
 }
@@ -47,7 +47,7 @@ TXT
 exports[`prettier-lpc plugin FluffOS String Literal Blocks fluffos text formatting shortcuts (@): textFormattingSingle 1`] = `
 "void test() {
   set_desc(@TXT
-  This is
+This is
   a test
 TXT
   );
@@ -56,10 +56,10 @@ TXT
 `;
 
 exports[`prettier-lpc plugin FluffOS class access class typecast: fluff-class-typecast 1`] = `
-"
-void test(string a) {
+"void test(string a) {
   if (foo[a].stat == -1) return;
-  (class bar)foo[a]->stat = 0
+
+  (class bar)foo[a]->stat = 0;
 }
 "
 `;
@@ -78,16 +78,23 @@ exports[`prettier-lpc plugin FluffOS handles the spread operator (FluffOS): spre
 "
 `;
 
-exports[`prettier-lpc plugin If statements Ifs with extra curly brackets: ifWithExtraCurlyBrackets 1`] = `
+exports[`prettier-lpc plugin If statements Ifs with a comma expression: if-comma-expression 1`] = `
+"void test() {
+  if (present("string"), this_object()) {
+    return 1;
+  }
+}
 "
-void test() {
+`;
+
+exports[`prettier-lpc plugin If statements Ifs with extra curly brackets: ifWithExtraCurlyBrackets 1`] = `
+"void test() {
   if (str != "string") return 0;
   {
     if (str == "string") {
       return 1;
     }
   }
-
 }
 "
 `;
@@ -109,7 +116,7 @@ exports[`prettier-lpc plugin If statements formats if statements: if_condense_te
 `;
 
 exports[`prettier-lpc plugin format arrays: array-condensed 1`] = `
-"test() { items = ({({"gates", "steel gates"}), "Strong metal gates.",}); }
+"test() { items = ({({"gates", "steel gates"}), "Strong metal gates."}); }
 "
 `;
 
@@ -149,8 +156,7 @@ exports[`prettier-lpc plugin format arrays: array-with-inline-directives 1`] = `
 `;
 
 exports[`prettier-lpc plugin format arrays: array-with-multi-sfx-comments 1`] = `
-"
-test() {
+"test() {
   items = ({
     ({"gates", "steel gates"}), "Strong metal gates.", // inner sfx
   }); // sfx
@@ -160,9 +166,8 @@ test() {
 `;
 
 exports[`prettier-lpc plugin format arrays: array-with-sfx-comment 1`] = `
-"
-test() {
-  items = ({({"gates", "steel gates"}), "Strong metal gates.",}); // sfx
+"test() {
+  items = ({({"gates", "steel gates"}), "Strong metal gates."}); // sfx
 }
 "
 `;
@@ -247,8 +252,10 @@ exports[`prettier-lpc plugin format foreach loops: foreach-multiline 1`] = `
 `;
 
 exports[`prettier-lpc plugin format foreach loops: foreach-range-collapsed 1`] = `
-"test() { foreach (i : 1 .. 6) printf("%d
-", i); }
+"test() {
+  foreach (i : 1 .. 6) printf("%d
+", i);
+}
 "
 `;
 
@@ -267,7 +274,9 @@ exports[`prettier-lpc plugin format functions: function-stub-with-newline-commen
 "int gmcp_send_map();
 int gmcp_send_map_config();
 
-/* Should not move the coment up after the semi */
+/**
+ * Should not move the coment up after the semi
+ */
 "
 `;
 
@@ -309,20 +318,27 @@ exports[`prettier-lpc plugin format literal strings: literal_consecutive_strings
 
 exports[`prettier-lpc plugin format macros: define-macro-multieline-withslash 1`] = `
 "#define TXT \\
-  "String here with embedded \\n slash that is pretty long and should wrap to the next"\\
-  + "line. Another line here. Don't combine this line because it is long too."
+  "String here with embedded \\n slash that is pretty long and should wrap to the next" + \\
+  "line. Another line here. Don't combine this line because it is long too."
 "
 `;
 
 exports[`prettier-lpc plugin format macros: define-macro-multiline 1`] = `
 "#define W2(s) \\
-  trim("local/really really really long string really really really really long/util")->       wrap(({ a, s }))
+  trim( \\
+    "local/really really really long string really really really really long/util" \\
+  )->wrap(({a, s}))
 "
 `;
 
 exports[`prettier-lpc plugin format macros: define-macro-with-wrap 1`] = `
 "#define WRAP(str) \\
-  trim("really really really really long string"->word_wrap(str), 2)
+  trim( \\
+    "really really really really long string"->word_wrap( \\
+      str \\
+    ), \\
+    2 \\
+  )
 "
 `;
 
@@ -336,17 +352,14 @@ exports[`prettier-lpc plugin format parens: nested-parens-with-logical-exp 1`] =
 `;
 
 exports[`prettier-lpc plugin format parens: nested-parens-with-logical-exp 2`] = `
-"test() {
-  if ((obj = present("armour", TP)) && obj->query_worn()) {
-
-  }
-}
+"test() { if ((obj = present("armour", TP)) && obj->query_worn()) {} }
 "
 `;
 
 exports[`prettier-lpc plugin format ternary expressions: mapping_with_ternary_value 1`] = `
 "/**
-* send data */
+ * send data
+ */
 public varargs int send_config(object player) {
   mixed *arr = ({}); // array of environment data objects
 
@@ -357,8 +370,7 @@ public varargs int send_config(object player) {
   foreach (string nm : data) {
     int id = data[nm, 0];
     mapping d = ([
-      ID:
-        id ? id : "0", // need string zero, not int 0
+      ID: id ? id : "0", // need string zero, not int 0
       NAME: nm,
       C: data[nm, 1],
     ]);
@@ -393,9 +405,7 @@ exports[`prettier-lpc plugin format ternary expressions: ternary-after-binary 1`
 exports[`prettier-lpc plugin format ternary expressions: ternary-with-lit-binary-op 1`] = `
 "test() {
   set_long(
-    "The " + race_arr[race] +
-    " looks at " + (gender == 1 ? "him" : "her") +
-    "."
+    "The " + race_arr[race] + " looks at " + (gender == 1 ? "him" : "her") + "."
   );
 }
 "
@@ -428,8 +438,7 @@ exports[`prettier-lpc plugin formats for loops: loop-continue-shouldhave-semi 1`
 `;
 
 exports[`prettier-lpc plugin formats for loops: loop-while-no-body 1`] = `
-"
-move_wanderer() {
+"move_wanderer() {
   while (remove_call_out("move_wanderer") >= 0);
   call_out("move_wanderer", 100);
 }
@@ -437,10 +446,7 @@ move_wanderer() {
 `;
 
 exports[`prettier-lpc plugin formatter should handle missing semi's: missing_semi_comma_instead 1`] = `
-"test() {
-  short = "short name";
-  long = "long" + "desc";
-}
+"test() { short = "short name", long = "long" + "desc"; }
 "
 `;
 
@@ -489,10 +495,9 @@ exports[`prettier-lpc plugin handle string literals with escaped quotes: literal
 `;
 
 exports[`prettier-lpc plugin inherit statements parse inherit statements with just a define: inherit-define 1`] = `
-"
-#define D "test"
+"#define D "test"
 inherit DEFINE;
-test() {  }
+test() {}
 "
 `;
 

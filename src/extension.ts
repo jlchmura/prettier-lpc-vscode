@@ -2,7 +2,7 @@ import path from "node:path";
 import prettier, { Config, RequiredOptions, resolveConfig } from "prettier";
 import * as vscode from "vscode";
 import { Range, TextDocument, TextEdit, window } from "vscode";
-import { ParserError } from "./parser/lpcParser";
+import { ParserError, SourceLocation } from "./parser";
 import plugin, { LPCOptions } from "./plugin";
 
 const getConfigs = async (
@@ -114,7 +114,7 @@ const formatSelectionCommand = vscode.commands.registerCommand(
         vscode.window.showErrorMessage("Unable to format LPC:\n" + e.message);
 
         if (!!e.loc) {
-          let target = editor.document.positionAt(e.loc);
+          let target = toPosition(e.loc);
           target = editor.document.validatePosition(target);
 
           editor.revealRange(new vscode.Range(target, target));
@@ -163,13 +163,16 @@ function format(document: TextDocument, config: Config) {
   }
 }
 
+const toPosition = ({ start }: SourceLocation) =>
+  new vscode.Position(start.line - 1, start.column - 1);
+
 function tryFormat(doc: TextDocument, config: prettier.Config) {
   try {
     return prettier.format(doc.getText(), config);
   } catch (e) {
     console.log(e);
-    if ((e as any).loc) {
-      const pos = doc.positionAt((e as any).loc);
+    if (e instanceof ParserError) {
+      const pos = toPosition(e.loc);
       window.showTextDocument(doc, { selection: new Range(pos, pos) });
     }
 

@@ -1,7 +1,7 @@
 {
   "license": "MIT",
   "name": "prettier-lpc-vscode",
-  "version": "0.0.77",
+  "version": "0.0.78",
   "engines": {
     "vscode": "^1.63.0"
   },
@@ -19,7 +19,7 @@
     "start": "npx tsc && node --enable-source-maps ./build/bin/print.js test.c",
     "cli": "npx tsc && node --enable-source-maps ./build/cli.js",
     "build": "npx tsc",
-    "build:ext": "esbuild ./src/extension.ts --bundle --outfile=build/extension.js --external:vscode --format=cjs --platform=node",
+    "build:ext": "esbuild ./src/extension.ts --bundle --outfile=build/extension.js --external:vscode --format=cjs --platform=node --minify-whitespace --minify-syntax",
     "vscode:prepublish": "npm run build:ext",
     "vsce:package": "vsce package",
     "vsce:publish": "vsce publish",
@@ -69,8 +69,7 @@
     "prettier": "^2.5.1"
   },
   "dependencies": {
-    "vscode-languageserver-textdocument": "^1.0.8",
-    "vscode-languageserver-types": "^3.17.2"
+    "@lpc-lang/core": "~1.1.60"
   },
   "prettier": {
     "plugins": [

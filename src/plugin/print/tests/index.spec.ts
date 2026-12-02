@@ -1,6 +1,7 @@
 import * as prettier from "prettier";
 import * as prettierPlugin from "../..";
-import { ParseLPC, ParserError } from "../../../parser/lpcParser";
+import { findChange } from "../../../format/verify";
+import { ParserError } from "../../../parser";
 import {
   assign_exp_suffix_comment,
   fluffClassTypeCast,
@@ -37,8 +38,16 @@ describe("prettier-lpc plugin", () => {
       ...options,
     });
 
-    // always validating that the result of formatting is backward compatible with JSONata
-    expect(() => ParseLPC(formatted)).not.toThrow();
+    // formatting must not change the code, and must be stable
+    expect(findChange(input, formatted)).toBe(-1);
+    expect(
+      prettier.format(formatted, {
+        parser: prettierPlugin.AST_PARSER_NAME,
+        plugins: [prettierPlugin],
+        ...opt,
+        ...options,
+      })
+    ).toBe(formatted);
 
     return formatted;
   };
@@ -600,12 +609,16 @@ describe("prettier-lpc plugin", () => {
       expect(formatted).toMatchSnapshot("ifWithExtraCurlyBrackets");
     });
 
-    test("Ifs with invalid commas", () => {
-      // this should throw an error because of the comma after present()
+    test("Ifs with a comma expression", () => {
+      const formatted = format(
+        `void test() { if(present("string"), this_object()) { return 1; } }`
+      );
+      expect(formatted).toMatchSnapshot("if-comma-expression");
+    });
+
+    test("Ifs with a syntax error", () => {
       expect(() =>
-        format(
-          `void test() { if(present("string"), this_object()) { return 1; } }`
-        )
+        format(`void test() { if (present("string") { return 1; } }`)
       ).toThrow(ParserError);
     });
   });
@@ -621,25 +634,25 @@ describe("prettier-lpc plugin", () => {
 
     formatted = format(`for (int i=0; i < 10; ++i) { }`);
     expect(formatted).toMatchInlineSnapshot(`
-      "for (int i = 0; i < 10; ++i) {  }
+      "for (int i = 0; i < 10; ++i) {}
       "
     `);
 
     formatted = format(`for (int i=0; i < 10; i++) { }`);
     expect(formatted).toMatchInlineSnapshot(`
-      "for (int i = 0; i < 10; i++) {  }
+      "for (int i = 0; i < 10; i++) {}
       "
     `);
 
     formatted = format(`for (int i=10; i > 0; --i) { }`);
     expect(formatted).toMatchInlineSnapshot(`
-      "for (int i = 10; i > 0; --i) {  }
+      "for (int i = 10; i > 0; --i) {}
       "
     `);
 
     formatted = format(`for (int i=10; i > 0; i--) { }`);
     expect(formatted).toMatchInlineSnapshot(`
-      "for (int i = 10; i > 0; i--) {  }
+      "for (int i = 10; i > 0; i--) {}
       "
     `);
 
@@ -841,12 +854,20 @@ move_wanderer()
   });
 
   describe("FluffOS", () => {
-
-    describe("class access", ()=>{
-      test("class typecast", ()=>{
+    describe("class access", () => {
+      test("class typecast", () => {
         let formatted = format(fluffClassTypeCast);
         expect(formatted).toMatchSnapshot("fluff-class-typecast");
       });
+    });
+
+    test("class definitions without a semicolon", () => {
+      expect(format(`class Door { string *id ; string name ; }\nint x;`))
+        .toMatchInlineSnapshot(`
+        "class Door { string *id; string name; }
+        int x;
+        "
+      `);
     });
 
     describe("String Literal Blocks", () => {

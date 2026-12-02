@@ -4,6 +4,10 @@ VSCode extension to format LPC (Lars Pensjö C) files with [Prettier](https://pr
 ### WARNING 
 This extension should still be considered an early release. **It may break your code**. Use at your own risk.
 
+Code is parsed by the parser of the [LPC language server](https://github.com/jlchmura/lpc-language-server). Before
+formatted code is used it is compared with the original, token by token. If anything other than its layout would change, that code is
+left as it is.
+
 ## Changelog
 
 See [CHANGELOG.md](CHANGELOG.md).
@@ -48,20 +52,36 @@ string *pairs = ({
   "key 2", "value 2",
 });
 ```
+## Preprocessor directives
+Directives are kept on lines of their own, between the same code. Macros are not expanded and conditions are not
+evaluated, so nothing depends on which macros are defined.
+- **`#if` and the like**: All branches are formatted, also if they are alternatives that would not compile together:
+  ```c
+  #ifdef OLD_STYLE
+  void init(string arg) {
+  #else
+  varargs void init(string arg, int flag) {
+  #endif
+    ...
+  }
+  ```
+  The lines of an `#if 0` are left as they are.
+- **`#define`**: The body of a macro is formatted if it is an expression, or if it is a list of statements on more than one line.
+  Anything else, such as unbalanced brackets or a body with comments in it, is left as it is.
+- **Uses of macros**: Code that only makes sense once its macros are expanded is left as it is, if the formatter can't
+  make sense of it.
+
 ## If you love this extension, you could
 
 [<img src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" alt="Buy Me A Coffee" style="height: 60px !important;width: 217px !important;" >](https://www.buymeacoffee.com/jlchmura)
 
 ## Known Limitations
 The folowing languages features are not supported yet:
-- Lambda parsing works, but is untested. Use extra caution.
-- Union types
 - Coroutines 
 - LWobjects
 
 ## To-Do
 - Support for remaining language features/syntax
-- Split AST parsing into separate package
 - Split prettier plugin portion into separate package
 - Add more options for customization
 
