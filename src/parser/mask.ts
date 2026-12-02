@@ -1,5 +1,6 @@
 import { Branch } from "../preprocessor/conditionals";
 import { Comment, Directive, LexResult, Token } from "../preprocessor/lexer";
+import { Variant } from "./core";
 
 export interface Range {
   start: number;
@@ -7,7 +8,7 @@ export interface Range {
 }
 
 /**
- * Source text that is hidden from the parser and is put back by the printer: a
+ * Source text that is not in the syntax tree and is put back by the printer: a
  * directive (with the lines it disables, if its branch is inactive) or a piece of code
  * that only makes sense once its macros are expanded.
  *
@@ -25,6 +26,7 @@ export interface Marker extends Range {
 /** Source text the way the parser is to see it, and what is needed to print it again. */
 export interface MaskedSource {
   text: string;
+  variant: Variant;
   /** what the parser sees. Every token has the offset it has in `text`. */
   masked: string;
   /** the tokens the parser sees */
@@ -59,9 +61,6 @@ const MODIFIERS = new Set(
     "private protected public static visible nosave noshadow nomask varargs deprecated async"
   ).split(" ")
 );
-/** macros the parser expands by itself */
-const BUILT_IN_MACROS = new Set(["__FILE__", "__DIR__", "__FUNCTION__"]);
-
 const isName = (t: Token | undefined) => t?.kind === "word" && !RESERVED.has(t.text);
 const isType = (t: Token | undefined) => t?.kind === "word" && TYPES.has(t.text);
 const isModifier = (t: Token | undefined) => t?.kind === "word" && MODIFIERS.has(t.text);
@@ -102,33 +101,7 @@ function matchBrackets(tokens: Token[]): Map<number, number> {
   return result;
 }
 
-/**
- * Text the parser is to see in place of a token. It is as long as the token.
- *
- * The parser need not look into literals, as they are printed as they are. Hiding what is
- * in them lets one driver's literals through when parsing for the other.
- */
-function maskToken(t: Token): string {
-  const length = t.text.length;
-  switch (t.kind) {
-    case "string":
-    case "template":
-    case "textblock":
-      return length < 2 ? t.text : `"${"_".repeat(length - 2)}"`;
-    case "char":
-      return "1".padEnd(length);
-    case "symbol":
-    case "closure":
-      return "_".repeat(length);
-    case "quote":
-      return "!";
-    case "word":
-      return BUILT_IN_MACROS.has(t.text) ? "z".repeat(length) : t.text;
-    default:
-      return t.text;
-  }
-}
-
+/** The source with the code that is left as it is blanked out */
 export function maskSource(
   lexed: LexResult,
   inactive: ReadonlySet<Branch>,
@@ -182,26 +155,27 @@ export function maskSource(
   }
   markers.sort((a, b) => a.start - b.start);
 
-  const chars = text.replace(/[^\n]/g, " ").split("");
-  const write = (pos: number, s: string) => {
-    for (let i = 0; i < s.length; i++) chars[pos + i] = s[i];
-  };
-  for (const t of tokens) write(t.start, maskToken(t));
-
-  const leadingMacros = new Set<number>();
-  const controlMacros = new Set<number>();
-  const spans = new Map<number, number>();
-  maskMacroUses(tokens, write, leadingMacros, controlMacros, spans);
+  // without marks left by old editors
+  const source = text.replace(/[\ufeff\x1a]/g, " ");
+  let masked = "";
+  let pos = 0;
+  for (const r of hidden) {
+    if (r.end <= pos || !opaque.includes(r)) continue;
+    masked += source.substring(pos, r.start) + source.substring(Math.max(pos, r.start), r.end).replace(/[^\n]/g, " ");
+    pos = r.end;
+  }
+  masked += source.substring(pos);
 
   return {
     text,
-    masked: chars.join(""),
+    variant: lexed.variant,
+    masked,
     tokens,
     comments,
     markers,
-    leadingMacros,
-    controlMacros,
-    spans,
+    leadingMacros: new Set(),
+    controlMacros: new Set(),
+    spans: new Map(),
   };
 }
 
@@ -210,20 +184,43 @@ export function maskSource(
  * Macros are not expanded: their definitions are often in files that aren't at hand, and
  * it is the macro that has to be printed.
  */
-function maskMacroUses(
-  tokens: Token[],
-  write: (pos: number, s: string) => void,
-  leadingMacros: Set<number>,
-  controlMacros: Set<number>,
-  spans: Map<number, number>
-) {
+export function maskMacroUses(source: MaskedSource): MaskedSource {
+  const { tokens } = source;
+  const chars = source.masked.split("");
+  const write = (pos: number, s: string) => {
+    for (let i = 0; i < s.length; i++) chars[pos + i] = s[i];
+  };
+  const leadingMacros = new Set<number>();
+  const controlMacros = new Set<number>();
+  const spans = new Map<number, number>();
+
   const openOf = matchBrackets(tokens);
   const replace = (t: Token, s: string) => write(t.start, s.padEnd(t.text.length));
+  const trivia = [...source.comments, ...source.markers];
+  /** Position of white space after `pos`, before the next token, that means nothing. Or -1 */
+  const findSpace = (pos: number, end: number): number => {
+    if (pos < end && !/[\/#]/.test(source.text.substring(pos, end))) return pos;
+    while (pos < end) {
+      const inside = trivia.find((t) => pos >= t.start && pos < t.end);
+      if (inside) {
+        pos = inside.end;
+        // the line break is part of it
+        if (inside.kind !== "block") pos = Math.max(pos, source.text.indexOf("\n", pos)) + 1;
+      } else if (/^\n[ \t]*#/.test(source.text.substring(pos, end))) {
+        pos++;
+        while (source.text[pos] !== "#") pos++;
+      } else {
+        return pos;
+      }
+    }
+    return -1;
+  };
 
   /** Joins two adjacent operands that the preprocessor makes a string of */
   const join = (a: Token, b: Token) => {
-    if (b.start > a.end) {
-      write(a.end, "+");
+    const space = findSpace(a.end, b.start);
+    if (space >= 0) {
+      write(space, "+");
     } else if (isPunct(a, ")")) {
       // the call of a macro is made a string, as adjacent strings need nothing between them
       const start = tokens[openOf.get(tokens.indexOf(a))! - 1].start;
@@ -290,31 +287,6 @@ function maskMacroUses(
       }
     }
 
-    // foreach (<int|string>* x : arr)
-    if (isPunct(t, "<") && isPunct(prev, "(") && tokens[i - 2]?.text === "foreach") {
-      let j = i;
-      while (j < tokens.length && !isPunct(tokens[j], ">") && !isPunct(tokens[j], ")")) j++;
-      if (isPunct(tokens[j], ">")) {
-        j++;
-        while (isPunct(tokens[j], "*")) j++;
-        for (let k = i; k < j; k++) {
-          replace(tokens[k], "");
-          leadingMacros.add(tokens[k].start);
-        }
-      }
-    }
-    // (class foo)x->y = 1, as a cast of the assignment
-    if (isPunct(t, "(")) {
-      const end = findCastOfAssignment(tokens, i);
-      if (end > 0) {
-        for (let k = i; k <= end; k++) replace(tokens[k], "");
-        replace(t, "!");
-        spans.set(t.start, tokens[end].end);
-      }
-    }
-    // int a, **b;
-    if (isPunct(t, "*") && isPunct(prev, ",") && isPunct(next, "*")) replace(t, "");
-
     if (next) {
       const isCall = isPunct(t, ")") && isName(tokens[(openOf.get(i) ?? 0) - 1]);
       const ident = tokens[(openOf.get(i) ?? 0) - 1];
@@ -329,14 +301,9 @@ function maskMacroUses(
         if ((isName(t) && isMacroName(t.text)) || (isCall && isMacroName(ident.text))) join(t, next);
       }
       // `if (x) MACRO else ...`
-      if (
-        next.kind === "word" &&
-        next.text === "else" &&
-        !isPunct(t, ";") &&
-        !isPunct(t, "}") &&
-        next.start > t.end
-      ) {
-        write(t.end, ";");
+      if (next.kind === "word" && next.text === "else" && !isPunct(t, ";") && !isPunct(t, "}")) {
+        const space = findSpace(t.end, next.start);
+        if (space >= 0) write(space, ";");
       }
     }
 
@@ -355,6 +322,7 @@ function maskMacroUses(
       (t.kind === "punct" && /^[;{}]$/.test(t.text) && !isPunct(stack[stack.length - 1], "(")) ||
       (statementStart && isModifier(t));
   }
+  return { ...source, masked: chars.join(""), leadingMacros, controlMacros, spans };
 }
 
 const isSameLine = (a: Token, b: Token) => b.start - a.end <= 1;
@@ -393,39 +361,6 @@ export function lowerBound(tokens: Token[], pos: number): number {
     else hi = mid;
   }
   return lo;
-}
-
-/**
- * The parser takes the left side of an assignment to be a cast of it: the index of the last
- * token of the cast at `open`, if there is one, or -1
- */
-function findCastOfAssignment(tokens: Token[], open: number): number {
-  const prev = tokens[open - 1];
-  if (prev?.kind === "word" && !/^(return|else|in)$/.test(prev.text)) return -1;
-  let i = open + 1;
-  if (isPunct(tokens[i], "{") || isPunct(tokens[i], "<")) i++;
-  if (!isType(tokens[i])) return -1;
-  const close = findClose(tokens, open);
-  if (close < 0) return -1;
-  for (let k = i; k < close; k++) {
-    const isStructName = isName(tokens[k]) && /^(struct|class)$/.test(tokens[k - 1].text);
-    if (!isType(tokens[k]) && !isStructName && !/^[*|<>{}]$/.test(tokens[k].text)) return -1;
-  }
-  // the target
-  i = close + 1;
-  if (!isName(tokens[i])) return -1;
-  for (i++; i < tokens.length; i++) {
-    const t = tokens[i];
-    if (isPunct(t, "[")) {
-      i = findClose(tokens, i);
-      if (i < 0) return -1;
-    } else if ((isPunct(t, "->") || isPunct(t, ".") || isPunct(t, "::")) && tokens[i + 1]?.kind === "word") {
-      i++;
-    } else {
-      return t.kind === "punct" && /^([-+*\/%&|^]|<<|>>|&&|\|\|)?=$/.test(t.text) ? close : -1;
-    }
-  }
-  return -1;
 }
 
 /** `object "/std/room" name` */

@@ -1,7 +1,7 @@
 import { builders } from "prettier/doc";
 import type { LPCOptions } from "../plugin";
-import { parseMasked, ParsedSource, LpcNode } from "../parser";
-import { maskSource } from "../parser/mask";
+import { parseLexed, ParsedSource, LpcNode } from "../parser";
+import { Variant } from "../parser/core";
 import { PrintNode, SyntaxKind } from "../plugin/print/shared";
 import { printStatements } from "../plugin/print/statement";
 import { Directive, lex } from "../preprocessor/lexer";
@@ -11,13 +11,13 @@ import { findChange } from "./verify";
 const { group, indent, line, hardline } = builders;
 
 /** Formats a directive. A directive that can't be parsed only has its spacing tidied. */
-export function formatDirective(d: Directive, options: Partial<LPCOptions>): string {
+export function formatDirective(d: Directive, options: Partial<LPCOptions>, variant: Variant): string {
   switch (d.name) {
     case "define":
-      return formatDefine(d, options);
+      return formatDefine(d, options, variant);
     case "if":
     case "elif":
-      return formatCondition(d, options);
+      return formatCondition(d, options, variant);
     default:
       return plain(d);
   }
@@ -29,25 +29,25 @@ function plain(d: Directive, arg = d.arg): string {
 }
 
 /** Splits the comments off the end of a directive. Undefined if there are others. */
-function splitComments(text: string): { code: string; comments: string } | undefined {
-  const { comments, tokens } = lex(text);
+function splitComments(text: string, variant: Variant): { code: string; comments: string } | undefined {
+  const { comments, tokens } = lex(text, variant);
   if (!comments.length) return { code: text, comments: "" };
   const start = comments[0].start;
   if (tokens.some((t) => t.start > start)) return undefined;
   return { code: text.substring(0, start), comments: ` ${text.substring(start).trim()}` };
 }
 
-function formatCondition(d: Directive, options: Partial<LPCOptions>): string {
-  const split = splitComments(d.arg);
+function formatCondition(d: Directive, options: Partial<LPCOptions>, variant: Variant): string {
+  const split = splitComments(d.arg, variant);
   if (!split || split.code.includes("\n")) return plain(d);
-  const condition = formatExpression(split.code, "", { ...options, printWidth: 10000 });
+  const condition = formatExpression(split.code, "", { ...options, printWidth: 10000 }, variant);
   if (!condition || condition.includes("\n")) return plain(d);
   return plain(d, condition + split.comments);
 }
 
 const DEFINE = /^[ \t]*([\p{L}_$][\p{L}\p{N}_$]*)(\(([^()\\\n/]*)\))?/u;
 
-function formatDefine(d: Directive, options: Partial<LPCOptions>): string {
+function formatDefine(d: Directive, options: Partial<LPCOptions>, variant: Variant): string {
   const m = DEFINE.exec(d.arg);
   if (!m || (!m[2] && d.arg[m[0].length] === "(")) return plain(d);
 
@@ -55,7 +55,7 @@ function formatDefine(d: Directive, options: Partial<LPCOptions>): string {
   if (m[2]) head += `(${m[3].split(",").map((p) => p.trim()).join(", ")})`;
 
   const rest = d.arg.substring(m[0].length);
-  const split = splitComments(rest);
+  const split = splitComments(rest, variant);
   if (!split) return head + keepSpacing(rest);
   const { comments } = split;
   const isMultiline = split.code.trim().includes("\n");
@@ -69,7 +69,7 @@ function formatDefine(d: Directive, options: Partial<LPCOptions>): string {
     // room for the backslash
     printWidth: (options.printWidth ?? 80) - 2,
   };
-  const formatted = formatExpression(code, head, body) ?? (isMultiline ? formatStatements(code, head, body) : undefined);
+  const formatted = formatExpression(code, head, body, variant) ?? (isMultiline ? formatStatements(code, head, body, variant) : undefined);
   if (formatted === undefined) return head + keepSpacing(rest);
   if (!formatted.includes("\n")) return formatted + comments;
 
@@ -93,14 +93,14 @@ interface Fragment {
 const PREFIX = "mixed f() {\n";
 const SUFFIX = "\n}";
 
-function parseFragment(code: string): Fragment | undefined {
+function parseFragment(code: string, variant: Variant): Fragment | undefined {
   const text = `${PREFIX}${code}${SUFFIX}`;
-  const lexed = lex(text);
+  const lexed = lex(text, variant);
   if (lexed.directives.length || lexed.comments.length) return undefined;
-  // text of these can't be told from the continued lines
-  if (lexed.tokens.some((t) => t.text.includes("\n"))) return undefined;
-  const source = parseMasked(maskSource(lexed, new Set(), [], new Map()));
+  const source = parseLexed(lexed);
   if (source.problems.length) return undefined;
+  // text of these can't be told from the continued lines
+  if (source.tokens.some((t) => t.text.includes("\n"))) return undefined;
   const [fn, ...others] = source.file.statements as any as any[];
   if (others.length || fn?.kind !== SyntaxKind.FunctionDeclaration || !fn.body) return undefined;
   return { source, statements: [...fn.body.statements] };
@@ -121,11 +121,11 @@ function layOutFragment(
     return undefined;
   }
   // a macro's text must not change
-  return findChange(code, printed.substring(head.length), true) < 0 ? printed : undefined;
+  return findChange(lex(code, source.source.variant), printed.substring(head.length), true) < 0 ? printed : undefined;
 }
 
-function formatExpression(code: string, head: string, options: Partial<LPCOptions>): string | undefined {
-  const fragment = parseFragment(code);
+function formatExpression(code: string, head: string, options: Partial<LPCOptions>, variant: Variant): string | undefined {
+  const fragment = parseFragment(code, variant);
   if (!fragment) return undefined;
   const { source, statements } = fragment;
   const [statement, ...rest] = statements.filter((s) => !source.isMissing(s)) as any[];
@@ -145,8 +145,8 @@ function formatExpression(code: string, head: string, options: Partial<LPCOption
   });
 }
 
-function formatStatements(code: string, head: string, options: Partial<LPCOptions>): string | undefined {
-  const fragment = parseFragment(code);
+function formatStatements(code: string, head: string, options: Partial<LPCOptions>, variant: Variant): string | undefined {
+  const fragment = parseFragment(code, variant);
   if (!fragment) return undefined;
   const { statements } = fragment;
   if (!statements.length) return undefined;

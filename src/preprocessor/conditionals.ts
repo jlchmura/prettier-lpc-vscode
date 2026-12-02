@@ -3,7 +3,7 @@ import {
   DisabledCode,
   isConditionalStart,
   LexResult,
-  stripComments,
+  plainArgument,
 } from "./lexer";
 
 /** One arm of an `#if`: the lines between its directive and the next directive of the group. */
@@ -32,7 +32,7 @@ export interface ConditionalGroup {
 export type Assignment = ReadonlyMap<string, boolean>;
 
 function parseCondition(d: Directive): { atom: string | undefined; positive: boolean } {
-  const arg = stripComments(d.arg).replace(/\\\s*\n/g, " ").trim();
+  const arg = plainArgument(d);
   switch (d.name) {
     case "else":
       return { atom: undefined, positive: true };

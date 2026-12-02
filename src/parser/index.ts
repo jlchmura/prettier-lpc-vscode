@@ -1,13 +1,10 @@
-import * as lpc from "@lpc-lang/core";
-import { Comment, lex, Token } from "../preprocessor/lexer";
+import type * as lpc from "@lpc-lang/core";
 import { Branch } from "../preprocessor/conditionals";
-import { lowerBound, Marker, MaskedSource, maskSource } from "./mask";
+import { Comment, lex, LexResult, Token } from "../preprocessor/lexer";
+import { parsePreserving, SyntaxProblem, Variant, VARIANTS } from "./core";
+import { lowerBound, Marker, MaskedSource, maskMacroUses, maskSource, Range } from "./mask";
 
-export interface SyntaxProblem {
-  message: string;
-  start: number;
-  length: number;
-}
+export type { SyntaxProblem };
 
 /** A position in the source, for prettier's code frames. Lines and columns are 1-based. */
 export interface SourceLocation {
@@ -111,72 +108,50 @@ export class ParsedSource {
   }
 }
 
-// not compiled in, see SyntaxKind in ../plugin/print/shared
-const { LanguageVariant, ScriptKind, ScriptTarget, JSDocParsingMode, SyntaxKind } = lpc as any;
-
-const PARSE_OPTIONS: lpc.CreateSourceFileOptions & { jsDocParsingMode: lpc.JSDocParsingMode } = {
-  languageVersion: ScriptTarget.LPC,
-  jsDocParsingMode: JSDocParsingMode.ParseNone,
-  globalIncludes: [],
-  configDefines: new Map(),
-  // directives are hidden from the parser, so there is never anything to include
-  fileHandler: undefined as any,
-};
-
-function parseVariant(source: MaskedSource, variant: lpc.LanguageVariant): ParsedSource {
-  const file = lpc.createSourceFile(
-    "/file.c",
-    source.masked,
-    PARSE_OPTIONS,
-    /*setParentNodes*/ false,
-    ScriptKind.LPC,
-    variant
-  );
-  const diagnostics: readonly any[] = (file as any).parseDiagnostics ?? [];
-  const problems = diagnostics
-    .filter((d) => !IGNORED_DIAGNOSTICS.has(d.code))
-    .map((d) => ({
-      message:
-        typeof d.messageText === "string" ? d.messageText : String(d.messageText?.messageText),
-      start: Math.min(d.start ?? 0, source.text.length),
-      length: d.length ?? 0,
-    }));
-  return new ParsedSource(source, file, problems);
-}
-
-/** The parser may fail on text that isn't LPC at all */
-function tryParseVariant(source: MaskedSource, variant: lpc.LanguageVariant): ParsedSource {
-  try {
-    return parseVariant(source, variant);
-  } catch (e) {
-    const empty = { kind: SyntaxKind.SourceFile, pos: 0, end: source.text.length, statements: [] };
-    const message = `Unable to parse: ${e instanceof Error ? e.message : e}`;
-    return new ParsedSource(source, empty as any, [
-      { message, start: 0, length: 0 },
-    ]);
+/** The tokens of lexed source as the other driver reads them */
+const tokensFor = new WeakMap<LexResult, LexResult>();
+function asVariant(lexed: LexResult, variant: Variant): LexResult {
+  if (variant === lexed.variant) return lexed;
+  let result = tokensFor.get(lexed);
+  if (!result) {
+    tokensFor.set(lexed, (result = { ...lexed, variant, tokens: lex(lexed.text, variant).tokens }));
   }
+  return result;
 }
 
-/** Complaints about code that a driver would not compile, but that is well-formed */
-const IGNORED_DIAGNOSTICS = new Set<number>(
-  [
-    "case_or_default_expected",
-    "FluffOS_only_allows_local_variable_declarations_before_the_first_case",
-    "FluffOS_requires_a_switch_s_local_variables_to_be_declared_before_the_first_case_or_inside_a_block",
-    "Illegal_struct_name_qualifier_0",
-    "Operator_0_is_not_supported_in_LDMud",
-  ].map((name) => (lpc as any).Diagnostics?.[name]?.code ?? -1)
-);
+/**
+ * Parses lexed source, as it is compiled with certain branches of its `#if`s left out, for
+ * whichever driver it is written for.
+ */
+export function parseLexed(
+  lexed: LexResult,
+  inactive: ReadonlySet<Branch> = new Set(),
+  opaque: readonly Range[] = [],
+  markerIds: Map<number, number> = new Map()
+): ParsedSource {
+  const hidden = new Set([...inactive].map((b) => b.directive.start));
+  const parse = (source: MaskedSource) => {
+    const isParsed =
+      source.masked === lexed.text && source.variant === lexed.variant && !hidden.size && !lexed.parsed.problems.length;
+    const { file, problems } = isParsed
+      ? lexed.parsed
+      : parsePreserving(source.masked, [source.variant], (d) => !hidden.has(d.pos));
+    return new ParsedSource(source, file, problems);
+  };
 
-/** Parses masked source for whichever driver it is written for. */
-export function parseMasked(source: MaskedSource): ParsedSource {
-  const ldmud = tryParseVariant(source, LanguageVariant.LDMud);
-  if (!ldmud.problems.length) return ldmud;
-  const fluffos = tryParseVariant(source, LanguageVariant.FluffOS);
-  return fluffos.problems.length < ldmud.problems.length ? fluffos : ldmud;
+  // a branch may be for another driver than the rest of the file
+  let first: ParsedSource | undefined;
+  for (const variant of [lexed.variant, ...VARIANTS.filter((v) => v !== lexed.variant)]) {
+    const source = maskSource(asVariant(lexed, variant), inactive, opaque, markerIds);
+    const masked = parse(maskMacroUses(source));
+    if (!masked.problems.length) return masked;
+    // what looks like the use of a macro may be none
+    const plain = parse(source);
+    if (!plain.problems.length) return plain;
+    first ??= masked;
+  }
+  return first!;
 }
 
 /** Parses source text, as it is compiled when every branch of its `#if`s is taken. */
-export function parseLpc(text: string, inactive: ReadonlySet<Branch> = new Set()): ParsedSource {
-  return parseMasked(maskSource(lex(text), inactive, [], new Map()));
-}
+export const parseLpc = (text: string): ParsedSource => parseLexed(lex(text));

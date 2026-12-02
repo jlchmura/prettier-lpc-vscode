@@ -1,5 +1,10 @@
 # prettier-lpc-vscode Changelog
 
+## Unreleased
+
+- Directives are read by the language server's parser, which now keeps them, rather than by a lexer of the formatter's own
+- `foreach (<int|string>* x : arr)`, `foreach (key, int val : m)` and casts of an assignment in a condition are formatted, rather than left as they are
+
 ## 0.0.78
 
 - Code is now parsed by the [LPC language server](https://github.com/jlchmura/lpc-language-server)'s parser ([`@lpc-lang/core`](https://www.npmjs.com/package/@lpc-lang/core)), for both LDMud and FluffOS

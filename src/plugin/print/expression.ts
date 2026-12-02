@@ -1,7 +1,6 @@
 import { AstPath, Doc } from "prettier";
 import { builders } from "prettier/doc";
 import { LpcNode } from "../../parser";
-import { Token } from "../../preprocessor/lexer";
 import { printDanglingComments } from "./comment";
 import {
   hasComments,
@@ -145,7 +144,8 @@ function flattenChain(
 
 // a macro may be a string to the parser
 const isString = (node: LpcNode, ctx: PrintContext) =>
-  node.kind === SyntaxKind.StringLiteral && ctx.source.firstToken(node)?.kind === "string";
+  (node.kind === SyntaxKind.StringLiteral || node.kind === SyntaxKind.BytesLiteral) &&
+  ctx.source.firstToken(node)?.kind === "string";
 
 const isMultilineString = (node: LpcNode, ctx: PrintContext) =>
   isString(node, ctx) && !!ctx.source.firstToken(node)?.text.includes("\n");
@@ -220,9 +220,6 @@ export const printTernary: PrintNode = (node, path, print) =>
 
 export const printPrefix: PrintNode = (node, path, print, ctx) => {
   const token = ctx.source.firstToken(node)!;
-  // the cast of an assignment's target
-  const span = ctx.source.source.spans.get(token.start);
-  if (span) return [printCastType(ctx.source.tokensIn(token.start, span)), path.call(print, "operand")];
   const operator = token.text;
   const operand = ctx.source.firstToken(node.operand)?.text;
   // - -x, + ++x
@@ -241,12 +238,10 @@ export const printParenthesized: PrintNode = (node, path, print, ctx) => {
   return group(["(", indent([softline, expression]), softline, ")"]);
 };
 
-const printCastType = (tokens: Token[]) => printTokens(tokens).replace(/ \*/g, "*");
-
 export const printCast: PrintNode = (node, path, print, ctx) => {
   const { source } = ctx;
-  const type = printCastType(source.tokensIn(source.start(node), source.start(node.expression)));
-  return [type, path.call(print, "expression")];
+  const type = printTokens(source.tokensIn(source.start(node), source.start(node.expression)));
+  return [type.replace(/ \*/g, "*"), path.call(print, "expression")];
 };
 
 // ---- access and calls
