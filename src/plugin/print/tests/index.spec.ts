@@ -1000,18 +1000,14 @@ other(({
     });
     expect(formatted).toMatchInlineSnapshot(`
       "void f() {
-        set_exits(
-          ({
-            "/room/path1", "east",
-            "/room/path2", "west",
-          })
-        );
-        ::set_exits(
-          ({
-            "/room/path1", "east",
-            "/room/path2", "west",
-          })
-        );
+        set_exits(({
+          "/room/path1", "east",
+          "/room/path2", "west",
+        }));
+        ::set_exits(({
+          "/room/path1", "east",
+          "/room/path2", "west",
+        }));
         ob->set_two(
           ({
             "a",
@@ -1024,20 +1020,65 @@ other(({
             "c", "d",
           })
         );
-        set_exits(
+        set_exits(({
+          "a",
+          "b",
+          "c",
+        }));
+        other(({
+          "a",
+          "b",
+          "c",
+          "d",
+        }));
+      }
+      "
+    `);
+  });
+
+  test("an array or mapping that is the only argument is hugged", () => {
+    const formatted = format(`void f() {
+g(({
+1, 2 }));
+g(([ "a key that is long enough": "a value that is long enough", "another key": "value" ]));
+g(({ 1, 2 }));
+g(x, ({
+1, 2 }));
+g(/* why */ ({
+1, 2 }));
+g(({
+1, 2 }) + y);
+}
+`);
+    expect(formatted).toMatchInlineSnapshot(`
+      "void f() {
+        g(({
+          1,
+          2,
+        }));
+        g(([
+          "a key that is long enough": "a value that is long enough",
+          "another key": "value",
+        ]));
+        g(({1, 2}));
+        g(
+          x,
           ({
-            "a",
-            "b",
-            "c",
+            1,
+            2,
           })
         );
-        other(
-          ({
-            "a",
-            "b",
-            "c",
-            "d",
+        g(
+          /* why */ ({
+            1,
+            2,
           })
+        );
+        g(
+          ({
+            1,
+            2,
+          }) + y
         );
       }
       "

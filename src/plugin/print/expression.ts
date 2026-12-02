@@ -305,6 +305,17 @@ export function printArguments(
   if (args.length && hasTrailingComma(args, ctx)) printed.push([printed.pop()!, ","]);
   if (!printed.length) return [open, dangling ?? "", close];
 
+  // an array or mapping that is the only argument: f(({ ... }))
+  if (
+    printed.length === 1 &&
+    (args[0]?.kind === SyntaxKind.ArrayLiteralExpression || args[0]?.kind === SyntaxKind.MappingLiteralExpression) &&
+    !isTextBlock(args[0], ctx) &&
+    !args[0].comments?.length &&
+    !dangling
+  ) {
+    return [open, printed[0], close];
+  }
+
   if (args.some((a) => isTextBlock(a, ctx))) {
     // what comes after a text block's marker starts a line
     const parts: Doc[] = [];
