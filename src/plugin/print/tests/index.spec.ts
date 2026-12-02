@@ -979,4 +979,68 @@ return (({ 1 }));
       "
     `);
   });
+
+  test("arguments of pairFunctions are pairs", () => {
+    const input = `void f() {
+set_exits(({
+"/room/path1", "east", "/room/path2", "west" }));
+::set_exits((({
+"/room/path1", "east", "/room/path2", "west" })));
+ob->set_two(({
+"a", "b", "c", "d" }), ({
+"a", "b", "c", "d" }));
+set_exits(({
+"a", "b", "c" }));
+other(({
+"a", "b", "c", "d" }));
+}
+`;
+    const formatted = format(input, {
+      pairFunctions: ["set_exits", "set_two:2"],
+    });
+    expect(formatted).toMatchInlineSnapshot(`
+      "void f() {
+        set_exits(
+          ({
+            "/room/path1", "east",
+            "/room/path2", "west",
+          })
+        );
+        ::set_exits(
+          ({
+            "/room/path1", "east",
+            "/room/path2", "west",
+          })
+        );
+        ob->set_two(
+          ({
+            "a",
+            "b",
+            "c",
+            "d",
+          }),
+          ({
+            "a", "b",
+            "c", "d",
+          })
+        );
+        set_exits(
+          ({
+            "a",
+            "b",
+            "c",
+          })
+        );
+        other(
+          ({
+            "a",
+            "b",
+            "c",
+            "d",
+          })
+        );
+      }
+      "
+    `);
+  });
 });

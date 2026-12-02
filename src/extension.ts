@@ -22,6 +22,7 @@ const getConfigs = async (
     ...getIndentationConfig(extensionSettings, formattingOptions),
     ...prettierConfig,
     pairVariables: pairVar,
+    pairFunctions: extensionSettings.get<string[]>("pairFunctions"),
     filepath: cmd(document.fileName),
     parser: "lpc",
     plugins: [plugin],

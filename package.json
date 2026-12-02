@@ -131,6 +131,14 @@
           ],
           "description": "Array variables that are treated as pairs"
         },
+        "Prettier-LPC.pairFunctions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "markdownDescription": "Functions whose array arguments are treated as pairs: `set_exits`, or `set_exits:1` for the first argument only"
+        },
         "Prettier-LPC.ignoreTabSettings": {
           "type": "boolean",
           "default": false,

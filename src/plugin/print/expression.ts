@@ -530,7 +530,7 @@ export function firstPosition(node: LpcNode, ctx: PrintContext): number {
   return Math.min(start, ...(node.comments ?? []).filter((c) => c.leading).map((c) => c.start));
 }
 
-/** Whether an array is a list of pairs, as it is assigned to certain variables or has a hint */
+/** Whether an array is a list of pairs, as it goes to certain variables or functions or has a hint */
 function isPairArray(path: AstPath<any>, ctx: PrintContext): boolean {
   const names = new Set(ctx.options.pairVariables ?? []);
   const parent: any = path.getParentNode();
@@ -539,6 +539,12 @@ function isPairArray(path: AstPath<any>, ctx: PrintContext): boolean {
     if (isAssignmentOperator(operatorOf(parent, ctx)) && names.has(nameOf(parent.left, ctx))) return true;
   } else if (parent?.kind === SyntaxKind.VariableDeclaration && names.has(nameOf(parent.name, ctx))) {
     return true;
+  }
+  if (parent?.kind === SyntaxKind.CallExpression) {
+    const name = calledName(parent.expression, ctx);
+    const index = (parent.arguments as LpcNode[]).indexOf(array) + 1;
+    const functions = ctx.options.pairFunctions ?? [];
+    if (name && index && (functions.includes(name) || functions.includes(`${name}:${index}`))) return true;
   }
   // a hint before the statement
   let node: any;
@@ -555,6 +561,12 @@ const isStatement = (node: LpcNode) =>
 
 const nameOf = (node: any, ctx: PrintContext) =>
   node?.kind === SyntaxKind.Identifier ? ctx.source.firstToken(node)?.text ?? "" : "";
+
+/** The name of a function that is called: `f()`, `::f()`, `ob->f()` */
+const calledName = (node: any, ctx: PrintContext): string =>
+  node.kind === SyntaxKind.PropertyAccessExpression || node.kind === SyntaxKind.SuperAccessExpression
+    ? nameOf(node.name, ctx)
+    : nameOf(node, ctx);
 
 export const printMapping: PrintNode = (node, path, print, ctx) => {
   const { options } = ctx;

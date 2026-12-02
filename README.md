@@ -111,6 +111,7 @@ Like Prettier, this extension is [opinionated](https://prettier.io/docs/en/optio
 | VS Code setting              | Description                                              |
 | ---------------------------- | -------------------------------------------------------- |
 | `Prettier-LPC.pairVariables` | Names of array variables to print as [pairs](#pair-arrays) |
+| `Prettier-LPC.pairFunctions` | Names of functions whose array arguments to print as [pairs](#pair-arrays) |
 
 ### Multi-line arrays and functions
 
@@ -125,6 +126,13 @@ dest_dir = ({
 });
 ```
 By default, arrays assigned to one of a list of common variable names are formatted as pairs, as shown above. Change the list with the `Prettier-LPC.pairVariables` setting. An empty list turns this off.
+
+To have the arrays that are passed to a function formatted as pairs, add it to the `Prettier-LPC.pairFunctions` setting. A name stands for all of its arguments. Add a number for only one of them: `"set_exits:1"` is the first.
+```json
+{
+  "Prettier-LPC.pairFunctions": ["set_items", "set_exits:1"]
+}
+```
 
 To have any other array formatted as pairs, put a `@prettier-pair` hint before it:
 ```c
