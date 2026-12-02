@@ -156,7 +156,7 @@ evaluated, so nothing depends on which macros are defined.
 
 ## FAQ
 
-**Will formatting change what my code does?** It is checked not to: the tokens of the result are compared with those of the original. The only differences allowed are trailing commas in arrays and mappings, stray semicolons, and a semicolon that is missing at the end of a block.
+**Will formatting change what my code does?** It is checked not to: the tokens of the result are compared with those of the original. The only differences allowed are trailing commas in arrays and mappings, stray semicolons, parentheses around a whole array or mapping, and a semicolon that is missing at the end of a block.
 
 **Which drivers are supported?** LDMud and FluffOS. Most code written for older drivers, such as MudOS, works as well.
 

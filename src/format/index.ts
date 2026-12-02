@@ -14,6 +14,7 @@ import { lex, LexResult, Token } from "../preprocessor/lexer";
 import { formatDirective } from "./directive";
 import { findDirtyGroups, isUnbalanced } from "./groups";
 import { layOut } from "./layout";
+import { dropRedundantParens } from "./parens";
 import { findChange } from "./verify";
 
 /** How many pieces of code are left as they are before giving up on a file */
@@ -205,7 +206,7 @@ function render(lexed: LexResult, passes: Pass[], options: Partial<LPCOptions>):
     let lines = laidOut.get(pass);
     if (!lines) {
       const markers = new Map(pass.source.markers.map((m) => [m.id, m] as const));
-      lines = splitLines(layOut(pass, options, { addSemicolons: true }), markers);
+      lines = splitLines(layOut(dropRedundantParens(pass), options, { addSemicolons: true }), markers);
       laidOut.set(pass, lines);
     }
     return lines;

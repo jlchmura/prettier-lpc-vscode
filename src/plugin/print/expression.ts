@@ -62,7 +62,7 @@ const PRECEDENCE: Record<string, number> = {
 };
 
 /** The operator as it is in the source: "" for strings that are joined by being adjacent */
-export function operatorOf(node: any, ctx: PrintContext): string {
+export function operatorOf(node: any, ctx: Pick<PrintContext, "source">): string {
   const { source } = ctx;
   return source
     .tokensIn(source.end(node.left), source.start(node.right))
