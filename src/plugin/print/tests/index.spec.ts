@@ -927,4 +927,161 @@ move_wanderer()
 
     // end FluffOS
   });
+
+  // https://github.com/jlchmura/prettier-lpc-vscode/issues/43
+  test("parentheses around a whole array or mapping are dropped", () => {
+    const formatted = format(`void f() {
+dest_dir = (({
+  "/room/path1", "east",
+  "/room/path2", "west",
+}));
+mapping m = ((([ "a": 1 ])));
+g((({ 1 })), 2);
+return (({ 1 }));
+}
+`);
+    expect(formatted).toMatchInlineSnapshot(`
+      "void f() {
+        dest_dir = ({
+          "/room/path1", "east",
+          "/room/path2", "west",
+        });
+        mapping m = (["a": 1]);
+        g(({1}), 2);
+        return ({1});
+      }
+      "
+    `);
+  });
+
+  test("other parentheses are kept", () => {
+    const input = `void f() {
+  x = (a);
+  x = (({1}) + y);
+  x = (({1}))[0];
+  x = (/* why */ ({1}));
+  g(({1}));
+}
+
+#define A (({ 1 }))
+`;
+    const formatted = format(input);
+    expect(formatted).toMatchInlineSnapshot(`
+      "void f() {
+        x = (a);
+        x = (({1}) + y);
+        x = (({1}))[0];
+        x = (/* why */ ({1}));
+        g(({1}));
+      }
+
+      #define A (({1}))
+      "
+    `);
+  });
+
+  test("arguments of pairFunctions are pairs", () => {
+    const input = `void f() {
+set_exits(({
+"/room/path1", "east", "/room/path2", "west" }));
+::set_exits((({
+"/room/path1", "east", "/room/path2", "west" })));
+ob->set_two(({
+"a", "b", "c", "d" }), ({
+"a", "b", "c", "d" }));
+set_exits(({
+"a", "b", "c" }));
+other(({
+"a", "b", "c", "d" }));
+}
+`;
+    const formatted = format(input, {
+      pairFunctions: ["set_exits", "set_two:2"],
+    });
+    expect(formatted).toMatchInlineSnapshot(`
+      "void f() {
+        set_exits(({
+          "/room/path1", "east",
+          "/room/path2", "west",
+        }));
+        ::set_exits(({
+          "/room/path1", "east",
+          "/room/path2", "west",
+        }));
+        ob->set_two(
+          ({
+            "a",
+            "b",
+            "c",
+            "d",
+          }),
+          ({
+            "a", "b",
+            "c", "d",
+          })
+        );
+        set_exits(({
+          "a",
+          "b",
+          "c",
+        }));
+        other(({
+          "a",
+          "b",
+          "c",
+          "d",
+        }));
+      }
+      "
+    `);
+  });
+
+  test("an array or mapping that is the only argument is hugged", () => {
+    const formatted = format(`void f() {
+g(({
+1, 2 }));
+g(([ "a key that is long enough": "a value that is long enough", "another key": "value" ]));
+g(({ 1, 2 }));
+g(x, ({
+1, 2 }));
+g(/* why */ ({
+1, 2 }));
+g(({
+1, 2 }) + y);
+}
+`);
+    expect(formatted).toMatchInlineSnapshot(`
+      "void f() {
+        g(({
+          1,
+          2,
+        }));
+        g(([
+          "a key that is long enough": "a value that is long enough",
+          "another key": "value",
+        ]));
+        g(({1, 2}));
+        g(
+          x,
+          ({
+            1,
+            2,
+          })
+        );
+        g(
+          /* why */ ({
+            1,
+            2,
+          })
+        );
+        g(
+          ({
+            1,
+            2,
+          }) + y
+        );
+      }
+      "
+    `);
+  });
 });

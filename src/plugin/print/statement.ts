@@ -250,21 +250,11 @@ export const printVariable: PrintNode = (node, path, print, ctx) => {
   const name = path.call(print, "name");
   let declarator: Doc[];
   if (isFirstOfStatement && isStatement) declarator = [name];
-  else declarator = printDeclarator(declarationStart(node, ctx), source.start(node.name), name, ctx);
+  else declarator = printDeclarator(source.start(node), source.start(node.name), name, ctx);
   return node.initializer
     ? [declarator, " =", printValue(node.initializer, path.call(print, "initializer"), ctx)]
     : declarator;
 };
-
-/** The parser leaves the type out of a declaration that is an expression: `if (int i = f())` */
-function declarationStart(node: LpcNode, ctx: PrintContext): number {
-  const { source } = ctx;
-  const { tokens } = source;
-  let i = source.firstTokenIndex(node);
-  while (i > 0 && (tokens[i - 1].kind === "word" || tokens[i - 1].text === "*") &&
-    !/^(return|in|case|else|ref)$/.test(tokens[i - 1].text)) i--;
-  return tokens[i].start;
-}
 
 export const printStruct: PrintNode = (node, path, print, ctx) => {
   const { source } = ctx;

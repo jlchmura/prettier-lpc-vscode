@@ -1,5 +1,16 @@
 # prettier-lpc-vscode Changelog
 
+## 1.0.0
+
+- Directives are read by the language server's parser, which now keeps them, rather than by a lexer of the formatter's own
+- `foreach (<int|string>* x : arr)`, `foreach (key, int val : m)` and casts of an assignment in a condition are formatted, rather than left as they are
+- The check that formatting didn't change the code also compares characters, apart from the tokens
+- Parentheses around a whole array or mapping are dropped: `dest_dir = (({ ... }));` is formatted as `dest_dir = ({ ... });` - [#43](https://github.com/jlchmura/prettier-lpc-vscode/issues/43)
+- An array or mapping that is the only argument of a call stays next to its parentheses: `set_exits(({` - [#43](https://github.com/jlchmura/prettier-lpc-vscode/issues/43)
+- New setting `Prettier-LPC.pairFunctions`: functions whose array arguments are formatted as pairs - [#43](https://github.com/jlchmura/prettier-lpc-vscode/issues/43)
+- `.lpc` files, the default of FluffOS, are associated with LPC
+- New name on the Marketplace: LPC Formatter (Prettier)
+
 ## 0.0.78
 
 - Code is now parsed by the [LPC language server](https://github.com/jlchmura/lpc-language-server)'s parser ([`@lpc-lang/core`](https://www.npmjs.com/package/@lpc-lang/core)), for both LDMud and FluffOS

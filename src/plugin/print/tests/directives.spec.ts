@@ -870,3 +870,117 @@ long_desc = "Description of the room.\\n"+
     `);
   });
 });
+
+describe("without hiding code from the parser", () => {
+  test("declarations in expressions keep their types", () => {
+    expect(
+      format(`void f() {
+foreach(site,int tstamp:m) { if (int i=g()) h(); }
+foreach(<int|string>* row : list) x(row);
+if (({string})s=ob->short()) (struct foo)x=0;
+string a, **b;
+}
+`)
+    ).toMatchInlineSnapshot(`
+      "void f() {
+        foreach (site, int tstamp : m) { if (int i = g()) h(); }
+        foreach (<int|string> *row : list) x(row);
+        if (({string})s = ob->short()) (struct foo)x = 0;
+        string a, **b;
+      }
+      "
+    `);
+  });
+
+  test("a directive between a macro and what it is joined with", () => {
+    expect(
+      format(`string s = "a"
+#ifdef X
+  NAME
+#endif
+  "b";
+void f() {
+  if (a) FOO
+#ifdef X
+  else b();
+#endif
+}
+`)
+    ).toMatchInlineSnapshot(`
+      "string s =
+        "a"
+      #ifdef X
+        NAME
+      #endif
+        "b";
+      void f() {
+        if (a) FOO
+      #ifdef X
+        else b();
+      #endif
+      }
+      "
+    `);
+  });
+
+  test("a string with a line break in a macro is left as it is", () => {
+    expect(format(`#define CR    "\n"\n#define F  f("a\\\nb",\\\n1)\n`))
+      .toMatchInlineSnapshot(`
+      "#define CR "
+      "
+      #define F f("a\\
+      b",\\
+      1)
+      "
+    `);
+  });
+
+  test("comments in odd places of a directive", () => {
+    expect(
+      format(`# /*c*/ define   A 1
+#define T \`a/*b\`
+#define X 1 // note \\
+not code
+#if 0 /* opened here,
+closed here */
+it's not code
+#endif
+int   x;
+`)
+    ).toMatchInlineSnapshot(`
+      "# /*c*/ define   A 1
+      #define T \`a/*b\`
+      #define X 1 // note \\
+      not code
+      #if 0 /* opened here,
+      closed here */
+      it's not code
+      #endif
+      int x;
+      "
+    `);
+  });
+
+  test("code of both drivers", () => {
+    expect(
+      format(`void f() {
+#ifdef LDMUD
+x = '({1,'a}); y=#'[..<];
+#else
+y = \`t\${x}u\`;
+#endif
+}
+`)
+    ).toMatchInlineSnapshot(`
+      "void f() {
+      #ifdef LDMUD
+        x = '({1, 'a});
+        y = #'[..<];
+      #else
+        y = \`t\${x}u\`;
+      #endif
+      }
+      "
+    `);
+  });
+});

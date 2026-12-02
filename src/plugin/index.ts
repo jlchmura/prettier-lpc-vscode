@@ -22,6 +22,8 @@ export const DEFAULT_PAIR_VARS = [
 export interface LPCOptions extends RequiredOptions, ParserOptions {
   //condenseSingleExpressionParams?: boolean;
   pairVariables?: string[];
+  /** functions whose arguments are pairs: `name`, or `name:2` for the second argument only */
+  pairFunctions?: string[];
 }
 
 export const options = {
@@ -32,6 +34,15 @@ export const options = {
     array: true,
     default: [{ value: DEFAULT_PAIR_VARS }],
     describe: "Array variables to print as pairs (two elements per line)",
+  } as SupportOption,
+  pairFunctions: {
+    since: "1.0.0",
+    category: "LPC",
+    type: "string",
+    array: true,
+    default: [{ value: [] }],
+    describe:
+      "Functions whose array arguments are printed as pairs: name, or name:2 for the second argument only",
   } as SupportOption,
   // condenseSingleExpressionParams: {
   //   since: "0.0.1",
@@ -46,6 +57,7 @@ export const options = {
 export const defaultOptions: Partial<LPCOptions> = {
   tabWidth: 2,
   pairVariables: DEFAULT_PAIR_VARS,
+  pairFunctions: [],
 };
 
 export const languages: Plugin["languages"] = [

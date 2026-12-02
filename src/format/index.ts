@@ -1,6 +1,6 @@
 import type { LPCOptions } from "../plugin";
-import { ParsedSource, ParserError, parseMasked } from "../parser";
-import { findClose, isMacroName, Marker, maskSource, Range } from "../parser/mask";
+import { ParsedSource, ParserError, parseLexed } from "../parser";
+import { findClose, isMacroName, Marker, Range } from "../parser/mask";
 import { MARKER } from "../plugin/print/comment";
 import {
   Assignment,
@@ -14,6 +14,7 @@ import { lex, LexResult, Token } from "../preprocessor/lexer";
 import { formatDirective } from "./directive";
 import { findDirtyGroups, isUnbalanced } from "./groups";
 import { layOut } from "./layout";
+import { dropRedundantParens } from "./parens";
 import { findChange } from "./verify";
 
 /** How many pieces of code are left as they are before giving up on a file */
@@ -24,7 +25,7 @@ const MAX_PASSES = 32;
 /**
  * Formats LPC source.
  *
- * Directives are hidden from the parser and put back when the code has been laid out. The
+ * To the parser, directives are comments. The
  * branches of an `#if` need not make sense next to each other, so where they don't the
  * source is laid out more than once, with different branches hidden, and the results are
  * put together.
@@ -48,8 +49,8 @@ export function formatLpc(text: string, options: Partial<LPCOptions>): string {
       continue;
     }
 
-    const formatted = render(text, passes, options);
-    problem = findChange(text, formatted);
+    const formatted = render(lexed, passes, options);
+    problem = findChange(lexed, formatted);
     if (problem < 0) return formatted;
 
     // leave what can't be printed as it is
@@ -92,7 +93,7 @@ function makePasses(lexed: LexResult, allGroups: ConditionalGroup[], opaque: Ran
       const selected = selectBranch(group, assignment);
       for (const b of group.branches) if (b !== selected) inactive.add(b);
     }
-    return parseMasked(maskSource(lexed, inactive, opaque, markerIds));
+    return parseLexed(lexed, inactive, opaque, markerIds);
   };
 
   // with all the branches there are
@@ -197,14 +198,15 @@ function splitLines(text: string, markers: Map<number, Marker>): Line[] {
   return lines;
 }
 
-function render(text: string, passes: Pass[], options: Partial<LPCOptions>): string {
+function render(lexed: LexResult, passes: Pass[], options: Partial<LPCOptions>): string {
+  const { text, variant } = lexed;
   const directives = new Map<number, string>();
   const laidOut = new Map<Pass, Line[]>();
   const linesOf = (pass: Pass) => {
     let lines = laidOut.get(pass);
     if (!lines) {
       const markers = new Map(pass.source.markers.map((m) => [m.id, m] as const));
-      lines = splitLines(layOut(pass, options, { addSemicolons: true }), markers);
+      lines = splitLines(layOut(dropRedundantParens(pass), options, { addSemicolons: true }), markers);
       laidOut.set(pass, lines);
     }
     return lines;
@@ -216,8 +218,11 @@ function render(text: string, passes: Pass[], options: Partial<LPCOptions>): str
       if (marker.kind === "code") return [line + text.substring(marker.start, marker.end)];
       const d = marker.directive!;
       let formatted = directives.get(marker.id);
-      if (formatted === undefined) directives.set(marker.id, (formatted = formatDirective(d, options)));
-      return marker.branch ? [formatted, ...renderBranch(marker.branch)] : [formatted];
+      if (formatted === undefined) directives.set(marker.id, (formatted = formatDirective(d, options, variant)));
+      if (!marker.branch) return [formatted];
+      const { disabled } = marker.branch;
+      const rest = disabled ? text.substring(d.end, disabled.start).trimEnd() : "";
+      return [formatted + rest, ...renderBranch(marker.branch)];
     });
 
   const renderBranch = (branch: Branch): string[] => {

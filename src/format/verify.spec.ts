@@ -37,4 +37,14 @@ describe("findChange", () => {
     differs(`#if 0\nfoo  bar\n#endif`, `#if 0\nfoo bar\n#endif`);
     differs(`#define A(x) 1`, `#define A (x) 1`);
   });
+
+  test("parentheses around an array or mapping may go", () => {
+    same(`x = (({ 1 }));`, `x = ({ 1 });`);
+    same(`return ((([ 1: 2 ])));`, `return ([ 1: 2 ]);`);
+    differs(`x = ({ 1 });`, `x = (({ 1 }));`);
+    differs(`x = (({ 1 }) + y);`, `x = ({ 1 }) + y;`);
+    differs(`x = (a);`, `x = a;`);
+    differs(`f(({ 1 }));`, `f({ 1 });`);
+    differs(`#define A (({ 1 }))`, `#define A ({ 1 })`);
+  });
 });
